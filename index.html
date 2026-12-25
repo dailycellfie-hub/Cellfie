@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -33,6 +34,8 @@
 </header>
 
 <main id="home">
+
+  <!-- HERO -->
   <section class="section hero">
     <div class="hero-copy">
       <p class="eyebrow">YOUR BIOLOGY STUDY SPACE</p>
@@ -51,12 +54,14 @@
     </div>
   </section>
 
+  <!-- FEATURES -->
   <section class="section feature-strip">
     <article><span>📚</span><h3>Study resources</h3><p>Review biology topics with organized notes and guides.</p></article>
     <article><span>🧠</span><h3>Practice your skills</h3><p>Use questions and challenges to test your understanding.</p></article>
     <article><span>🔬</span><h3>Get extra support</h3><p>Ask questions or learn more about tutoring.</p></article>
   </section>
 
+  <!-- STUDY LIBRARY -->
   <section class="section" id="study">
     <div class="section-heading">
       <p class="eyebrow">THE STUDY LIBRARY</p>
@@ -129,6 +134,7 @@
     <p class="small-note">Study guide links will become active after the Google Docs URLs are added.</p>
   </section>
 
+  <!-- Q&A -->
   <section class="section soft-section" id="questions">
     <div class="section-heading">
       <p class="eyebrow">ASK A QUESTION</p>
@@ -148,6 +154,7 @@
     </div>
   </section>
 
+  <!-- ACCOUNTS -->
   <section class="section" id="accounts">
     <div class="section-heading">
       <p class="eyebrow">YOUR CELLFIE ACCOUNT</p>
@@ -200,6 +207,7 @@
       </div>
     </div>
 
+    <!-- STUDENT DASHBOARD -->
     <section class="panel dashboard" id="accountDashboard" hidden>
       <div class="dashboard-top">
         <div><p class="eyebrow">STUDENT DASHBOARD</p><h3>Welcome, <span id="welcomeName">student</span>!</h3></div>
@@ -252,6 +260,7 @@
     </section>
   </section>
 
+  <!-- TUTORING -->
   <section class="section soft-section" id="tutoring">
     <div class="section-heading">
       <p class="eyebrow">PERSONALIZED SUPPORT</p>
@@ -311,6 +320,7 @@
     </div>
   </section>
 
+  <!-- WEEKLY CHALLENGES -->
   <section class="section" id="challenges">
     <div class="section-heading">
       <p class="eyebrow">WEEKLY BIOLOGY PRACTICE</p>
@@ -356,6 +366,7 @@
     </div>
   </section>
 
+  <!-- BIRTHDAY REWARDS -->
   <section class="section soft-section" id="rewards">
     <div class="section-heading">
       <p class="eyebrow">A LITTLE BIRTHDAY SURPRISE</p>
@@ -366,33 +377,61 @@
     <div class="two-column">
       <div class="panel reward-panel">
         <span class="large-emoji">🎁</span>
-        <h3>Birthday spin wheel</h3>
+        <h3>Your birthday surprise</h3>
         <p>Celebrate your birthday with a chance to unlock a special Cellfie reward.</p>
+
         <div class="wheel-wrap">
-          <div class="birthday-wheel" id="birthdayWheel" role="img" aria-label="Birthday reward wheel">
-            <span>🎉</span><span>📚</span><span>🏅</span><span>💜</span>
-          </div>
           <span class="wheel-pointer" aria-hidden="true">▼</span>
+          <div class="birthday-wheel" id="birthdayWheel" role="img" aria-label="Birthday reward wheel with six possible rewards">
+            <span>🏅</span>
+            <span>📖</span>
+            <span>🎟️</span>
+            <span>🌟</span>
+            <span>💌</span>
+            <span>🎓</span>
+          </div>
         </div>
+
+        <p class="small-note">Six possible rewards. One eligible spin per calendar year.</p>
+
+        <div class="reward-wheel-legend">
+          <div><span>🏅</span> Birthday badge</div>
+          <div><span>📖</span> Bonus study guide</div>
+          <div><span>🎟️</span> Tutoring discount</div>
+          <div><span>🌟</span> Happy Hour access</div>
+          <div><span>💌</span> Birthday message</div>
+          <div><span>🎓</span> Free tutoring session</div>
+        </div>
+
         <button class="button primary" id="birthdaySpinButton" type="button">Check birthday eligibility</button>
         <p class="form-message" id="birthdayMessage" role="status"></p>
-        <p class="small-note">One spin per calendar year. Reward eligibility and selection must be verified and recorded by the secure reward service. The free tutoring reward is rare; actual odds must be published by the reward service before spinning.</p>
+
+        <div class="birthday-result" id="birthdayResult" aria-live="polite">
+          <span>🎀</span>
+          <h4>Your birthday reward will appear here!</h4>
+          <p>Sign in and check eligibility to see whether you can spin.</p>
+        </div>
+
+        <p class="small-note">The visual wheel is a preview. Actual eligibility, equal reward odds, reward selection, and award records must be handled by the secure reward service. No paid spins are offered.</p>
       </div>
 
       <div class="panel">
         <h3>Possible birthday rewards</h3>
+        <p>Every reward is designed to celebrate learning and participation.</p>
+
         <div class="reward-list">
-          <div class="reward-item"><span>🏅</span><div><strong>Exclusive birthday badge</strong><p>A special badge for your profile.</p></div></div>
+          <div class="reward-item"><span>🏅</span><div><strong>Exclusive birthday badge</strong><p>A special badge for your student profile.</p></div></div>
           <div class="reward-item"><span>📖</span><div><strong>Bonus biology study guide</strong><p>An extra resource to add to your library.</p></div></div>
           <div class="reward-item"><span>🎟️</span><div><strong>Tutoring discount</strong><p>A discount coupon for an eligible session.</p></div></div>
           <div class="reward-item"><span>🌟</span><div><strong>Happy Hour access</strong><p>Access to a designated discounted session.</p></div></div>
-          <div class="reward-item"><span>💌</span><div><strong>Birthday message</strong><p>A personalized birthday greeting.</p></div></div>
-          <div class="reward-item"><span>🎓</span><div><strong>Free tutoring session</strong><p>A rare special reward, subject to published eligibility and terms.</p></div></div>
+          <div class="reward-item"><span>💌</span><div><strong>Personalized birthday message</strong><p>A special greeting for your birthday.</p></div></div>
+          <div class="reward-item"><span>🎓</span><div><strong>Free tutoring session</strong><p>A special tutoring reward subject to published terms.</p></div></div>
         </div>
       </div>
     </div>
   </section>
 
+  <!-- ABOUT -->
   <section class="section" id="about">
     <div class="section-heading">
       <p class="eyebrow">ABOUT CELLFIE</p>
@@ -409,22 +448,193 @@
     </div>
   </section>
 
+  <!-- ADMIN DASHBOARD -->
   <section class="section admin-section" id="adminPanel" hidden>
     <div class="section-heading">
-      <p class="eyebrow">SITE MANAGEMENT</p>
+      <p class="eyebrow">CELLFIE MANAGEMENT</p>
       <h2>Administrator dashboard</h2>
-      <p>Protected management tools for approved administrators.</p>
+      <p>Manage the learning library, student support, tutoring, challenges, rewards, and website updates.</p>
     </div>
+
+    <div class="admin-welcome panel">
+      <div>
+        <span class="large-emoji">🛠️</span>
+        <h3>Cellfie control center</h3>
+        <p>Use these management areas to organize and maintain the website.</p>
+      </div>
+      <div class="admin-status">
+        <span class="badge-pill">Administrator tools</span>
+        <p class="small-note">Database connection required for live changes.</p>
+      </div>
+    </div>
+
     <div class="admin-grid">
-      <article class="panel"><h3>Study resources</h3><p>Manage resource titles, categories, and study guide links.</p><div id="adminResources"></div></article>
-      <article class="panel"><h3>Weekly challenges</h3><p>Create, review, edit, and publish weekly challenge questions.</p><div id="adminChallenges"></div></article>
-      <article class="panel"><h3>Student questions</h3><p>Review private questions and publish selected responses.</p><div id="adminQuestions"></div></article>
-      <article class="panel"><h3>Tutoring availability</h3><p>Add available dates, times, session lengths, and Happy Hour slots.</p><div id="adminAvailability"></div></article>
-      <article class="panel"><h3>Bookings</h3><p>Review tutoring requests and booking status.</p><div id="adminBookings"></div></article>
-      <article class="panel"><h3>Birthday rewards</h3><p>Manage reward settings, eligibility, and reward records.</p><div id="adminRewards"></div></article>
+
+      <!-- RESOURCE MANAGEMENT -->
+      <article class="panel admin-card">
+        <span class="large-emoji">📚</span>
+        <h3>Study resources</h3>
+        <p>Add, edit, organize, and remove biology study materials.</p>
+        <div id="adminResources">
+          <label for="adminResourceTitle">Resource title</label>
+          <input id="adminResourceTitle" placeholder="Example: Cell Communication" disabled>
+          <label for="adminResourceCategory">Category</label>
+          <select id="adminResourceCategory" disabled>
+            <option>Choose category</option>
+            <option>Cells</option>
+            <option>Genetics</option>
+            <option>Evolution</option>
+            <option>Ecology</option>
+            <option>Other biology</option>
+          </select>
+          <label for="adminResourceUrl">Google Docs URL</label>
+          <input id="adminResourceUrl" type="url" placeholder="https://docs.google.com/..." disabled>
+          <button class="button secondary" type="button" disabled>Add resource</button>
+        </div>
+      </article>
+
+      <!-- CHALLENGE MANAGEMENT -->
+      <article class="panel admin-card">
+        <span class="large-emoji">🏆</span>
+        <h3>Weekly challenges</h3>
+        <p>Create challenges, review generated questions, and publish approved challenges.</p>
+        <div id="adminChallenges">
+          <label for="adminChallengeTitle">Challenge title</label>
+          <input id="adminChallengeTitle" placeholder="Weekly biology challenge" disabled>
+          <label for="adminChallengeTopic">Biology topic</label>
+          <input id="adminChallengeTopic" placeholder="Example: Genetics" disabled>
+          <label for="adminChallengeDifficulty">Difficulty</label>
+          <select id="adminChallengeDifficulty" disabled>
+            <option>Choose difficulty</option>
+            <option>Honors Biology</option>
+            <option>AP Biology</option>
+            <option>Advanced</option>
+          </select>
+          <div class="admin-checklist">
+            <label><input type="checkbox" disabled> Multiple-choice questions</label>
+            <label><input type="checkbox" disabled> Scenario questions</label>
+            <label><input type="checkbox" disabled> Data interpretation questions</label>
+          </div>
+          <p class="small-note">10 questions per weekly challenge. Administrator review is required before publication.</p>
+          <button class="button secondary" type="button" disabled>Save challenge draft</button>
+          <button class="button primary" type="button" disabled>Publish challenge</button>
+        </div>
+      </article>
+
+      <!-- QUESTION MANAGEMENT -->
+      <article class="panel admin-card">
+        <span class="large-emoji">💬</span>
+        <h3>Student questions</h3>
+        <p>Review private submissions, write responses, and approve selected public Q&amp;A posts.</p>
+        <div id="adminQuestions">
+          <label for="adminQuestionFilter">Question status</label>
+          <select id="adminQuestionFilter" disabled>
+            <option>All questions</option>
+            <option>New</option>
+            <option>In progress</option>
+            <option>Answered</option>
+            <option>Published</option>
+          </select>
+          <label for="adminQuestionResponse">Response</label>
+          <textarea id="adminQuestionResponse" rows="4" placeholder="Write a helpful biology explanation..." disabled></textarea>
+          <div class="admin-checklist">
+            <label><input type="checkbox" disabled> Approve response for public Q&amp;A</label>
+          </div>
+          <button class="button secondary" type="button" disabled>Save response</button>
+        </div>
+      </article>
+
+      <!-- AVAILABILITY MANAGEMENT -->
+      <article class="panel admin-card">
+        <span class="large-emoji">📅</span>
+        <h3>Tutoring availability</h3>
+        <p>Create available tutoring slots and mark selected times as Happy Hour.</p>
+        <div id="adminAvailability">
+          <label for="adminAvailabilityDate">Available date</label>
+          <input id="adminAvailabilityDate" type="date" disabled>
+          <label for="adminAvailabilityTime">Start time</label>
+          <input id="adminAvailabilityTime" type="time" disabled>
+          <label for="adminAvailabilityLength">Session length</label>
+          <select id="adminAvailabilityLength" disabled>
+            <option value="60">60 minutes</option>
+            <option value="90">90 minutes</option>
+          </select>
+          <div class="admin-checklist">
+            <label><input type="checkbox" disabled> Mark as Happy Hour</label>
+          </div>
+          <button class="button secondary" type="button" disabled>Add availability</button>
+        </div>
+      </article>
+
+      <!-- BOOKING MANAGEMENT -->
+      <article class="panel admin-card">
+        <span class="large-emoji">🗓️</span>
+        <h3>Tutoring bookings</h3>
+        <p>View booking requests, review session details, and manage booking statuses.</p>
+        <div id="adminBookings">
+          <label for="adminBookingFilter">Filter bookings</label>
+          <select id="adminBookingFilter" disabled>
+            <option>All bookings</option>
+            <option>Pending</option>
+            <option>Confirmed</option>
+            <option>Completed</option>
+            <option>Cancelled</option>
+          </select>
+          <p class="small-note">Booking records will appear here after the database is connected.</p>
+          <button class="button secondary" type="button" disabled>Refresh bookings</button>
+        </div>
+      </article>
+
+      <!-- REWARD MANAGEMENT -->
+      <article class="panel admin-card">
+        <span class="large-emoji">🎁</span>
+        <h3>Birthday rewards</h3>
+        <p>Manage the reward options, coupon details, and birthday eligibility settings.</p>
+        <div id="adminRewards">
+          <label for="adminRewardSelect">Reward</label>
+          <select id="adminRewardSelect" disabled>
+            <option>Choose a reward</option>
+            <option>Birthday badge</option>
+            <option>Bonus biology study guide</option>
+            <option>Tutoring discount</option>
+            <option>Happy Hour access</option>
+            <option>Birthday message</option>
+            <option>Free tutoring session</option>
+          </select>
+          <label for="adminRewardDiscount">Discount amount (%)</label>
+          <input id="adminRewardDiscount" type="number" min="0" max="100" placeholder="Example: 10" disabled>
+          <label for="adminRewardExpiry">Coupon expiration date</label>
+          <input id="adminRewardExpiry" type="date" disabled>
+          <p class="small-note">Reward odds, eligibility, and one-spin-per-year enforcement must be configured securely.</p>
+          <button class="button secondary" type="button" disabled>Save reward settings</button>
+        </div>
+      </article>
+
+      <!-- ANNOUNCEMENTS -->
+      <article class="panel admin-card">
+        <span class="large-emoji">📢</span>
+        <h3>Announcements</h3>
+        <p>Post website updates, new study materials, challenge announcements, and important notices.</p>
+        <div id="adminAnnouncements">
+          <label for="adminAnnouncementTitle">Announcement title</label>
+          <input id="adminAnnouncementTitle" placeholder="Example: New weekly challenge!" disabled>
+          <label for="adminAnnouncementText">Announcement message</label>
+          <textarea id="adminAnnouncementText" rows="4" placeholder="Write your announcement..." disabled></textarea>
+          <div class="admin-checklist">
+            <label><input type="checkbox" disabled> Publish announcement on the website</label>
+          </div>
+          <button class="button secondary" type="button" disabled>Save announcement</button>
+        </div>
+      </article>
+
     </div>
-    <p class="notice">Administrator access must be checked by Supabase policies and protected server functions. Hiding this section in the browser is not security.</p>
+
+    <div class="panel admin-security-note">
+      <h3>🔒 Administrator security</h3>
+      <p>This dashboard is a visual interface until connected. Supabase role permissions and protected server-side checks must control access to real student records and management actions. Browser visibility alone is not security.</p>
+    </div>
   </section>
+
 </main>
 
 <footer class="site-footer">
@@ -435,6 +645,8 @@
 </footer>
 
 </body>
+</html>
+
 </html>
 
 
