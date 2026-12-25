@@ -1,5 +1,6 @@
 
 document.addEventListener("DOMContentLoaded", () => {
+
   // MOBILE NAVIGATION
   const menuToggle = document.getElementById("menuToggle");
   const mainNav = document.getElementById("mainNav");
@@ -10,9 +11,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // STUDY LIBRARY SEARCH AND FILTERS
   const searchInput = document.getElementById("resourceSearch");
-  const filterButtons = document.querySelectorAll(".filter-btn");
+  const filterButtons = document.querySelectorAll(".filter-button");
   const resourceCards = document.querySelectorAll(".resource-card");
   const noResources = document.getElementById("noResources");
 
@@ -37,7 +39,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       card.hidden = !shouldShow;
 
-      if (shouldShow) visibleCount++;
+      if (shouldShow) {
+        visibleCount++;
+      }
     });
 
     if (noResources) {
@@ -54,20 +58,22 @@ document.addEventListener("DOMContentLoaded", () => {
       filterButtons.forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
 
-      selectedCategory = button.dataset.filter || "all";
+      selectedCategory = button.dataset.category || "all";
       filterResources();
     });
   });
 
-  // STUDY RESOURCE PLACEHOLDER LINKS
+
+  // STUDY RESOURCE LINKS
   document.querySelectorAll(".resource-link").forEach((link) => {
     link.addEventListener("click", (event) => {
       if (link.getAttribute("href") === "#") {
         event.preventDefault();
-        alert("Study notes will be added here soon!");
+        alert("These study notes will be available soon!");
       }
     });
   });
+
 
   // Q&A FORM PREVIEW
   const questionForm = document.getElementById("questionForm");
@@ -82,35 +88,65 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // TUTORING PRICE PREVIEW
-  const durationSelect = document.getElementById("sessionDuration");
+  const durationSelect = document.getElementById("sessionLength");
+  const timeSelect = document.getElementById("sessionTime");
   const bookingSummary = document.getElementById("bookingSummary");
 
-  const sessionPrices = {
-    30: 15,
-    60: 25,
-    90: 35
+  const regularPrices = {
+    60: 45,
+    90: 60
   };
+
+  // Assumed Happy Hour times for now.
+  // These can be changed once the official schedule is decided.
+  const happyHourTimes = ["3:00 PM", "4:00 PM"];
 
   function updateBookingPrice() {
     if (!durationSelect || !bookingSummary) return;
 
     const duration = Number(durationSelect.value);
-    const price = sessionPrices[duration];
+    const selectedTime = timeSelect ? timeSelect.value : "";
+
+    let price = regularPrices[duration];
 
     if (!price) {
-      bookingSummary.textContent = "Select a session length to see its price.";
+      bookingSummary.textContent =
+        "Select a session length to see its price.";
       return;
     }
 
-    bookingSummary.textContent =
-      `Estimated session price: $${price}. Happy Hour discounts are not active yet.`;
+    let message = `Estimated session price: $${price}.`;
+
+    if (
+      duration === 60 &&
+      selectedTime &&
+      happyHourTimes.includes(selectedTime)
+    ) {
+      price = 35;
+      message =
+        "Happy Hour price: $35 for 60 minutes! You save $10.";
+    } else if (duration === 60) {
+      message =
+        "Regular price: $45 for 60 minutes. Happy Hour slots are $35.";
+    } else if (duration === 90) {
+      message = "Estimated session price: $60 for 90 minutes.";
+    }
+
+    bookingSummary.textContent = message;
   }
 
   if (durationSelect) {
     durationSelect.addEventListener("change", updateBookingPrice);
-    updateBookingPrice();
   }
+
+  if (timeSelect) {
+    timeSelect.addEventListener("change", updateBookingPrice);
+  }
+
+  updateBookingPrice();
+
 
   // TUTORING BOOKING FORM PREVIEW
   const bookingForm = document.getElementById("bookingForm");
@@ -125,11 +161,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // SET DATE PICKER MINIMUM TO TODAY
-  const dateInput = document.getElementById("bookingDate");
+  const dateInput = document.getElementById("sessionDate");
 
   if (dateInput) {
     const today = new Date();
+
     const localDate = [
       today.getFullYear(),
       String(today.getMonth() + 1).padStart(2, "0"),
@@ -138,4 +176,5 @@ document.addEventListener("DOMContentLoaded", () => {
 
     dateInput.min = localDate;
   }
+
 });
