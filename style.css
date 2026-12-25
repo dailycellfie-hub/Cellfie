@@ -516,60 +516,138 @@ textarea {
   font-size: 13px;
 }
 
+/* =================================
+   STUDENT ACCOUNT SECTION
+================================= */
+
 .account-section {
   background: var(--light-pink);
 }
 
 .account-box {
   display: grid;
-  grid-template-columns: 1.3fr 0.7fr;
-  align-items: center;
-  gap: 40px;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: 25px;
   max-width: 1000px;
   margin: auto;
-  padding: 42px;
+  padding: 30px;
   background: white;
   border-radius: 23px;
   box-shadow: var(--shadow);
 }
 
-.account-box h2 {
-  color: var(--deep-purple);
-  font-size: 33px;
-  line-height: 1.2;
-  margin-bottom: 15px;
-}
-
-.account-box p, .account-box li {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.8;
-}
-
-.account-box ul {
-  list-style: none;
-  margin-top: 20px;
+.account-login-layout {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .account-action {
-  padding: 25px;
-  border-radius: 17px;
-  background: var(--lavender);
+  padding: 30px;
+  border: 1px solid var(--border);
+  border-radius: 19px;
+  background: linear-gradient(145deg, #f8f3fc, #fff6fa);
   text-align: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.account-action:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(83, 59, 105, 0.09);
 }
 
 .account-emoji {
+  display: block;
   font-size: 45px;
+  margin-bottom: 10px;
 }
 
 .account-action h3 {
-  margin: 12px 0 6px;
+  margin: 8px 0;
   color: var(--deep-purple);
+  font-size: 23px;
+}
+
+.account-action > p {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+
+.account-action form {
+  margin-top: 15px;
+  text-align: left;
+}
+
+.account-action label {
+  display: block;
+  margin: 15px 0 6px;
+  color: var(--deep-purple);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.account-action input {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: white;
+  color: var(--text);
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.account-action input:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(128, 101, 168, 0.12);
+}
+
+.account-action input::placeholder {
+  color: #aaa0b3;
 }
 
 .account-action .button {
-  margin-top: 17px;
+  width: 100%;
+  margin-top: 22px;
+  padding: 13px 20px;
 }
+
+.account-action .small-note {
+  margin-top: 17px;
+  text-align: center;
+}
+
+.account-dashboard-preview {
+  max-width: 1000px;
+  margin: 45px auto 0;
+  text-align: center;
+}
+
+.account-dashboard-preview > h3 {
+  color: var(--deep-purple);
+  font-size: 25px;
+  margin-bottom: 25px;
+}
+
+.account-dashboard-preview .feature-card {
+  background: white;
+  transition: transform 0.2s;
+}
+
+.account-dashboard-preview .feature-card:hover {
+  transform: translateY(-4px);
+}
+
+.account-section > .small-note {
+  max-width: 700px;
+  margin: 25px auto 0;
+  text-align: center;
+}
+
+/* =================================
+   TUTORING
+================================= */
 
 .tutoring-section {
   background: #fff;
@@ -689,6 +767,10 @@ textarea {
   font-weight: 700;
 }
 
+/* =================================
+   REWARDS
+================================= */
+
 .rewards-section {
   background: var(--lavender);
 }
@@ -713,6 +795,10 @@ textarea {
 .about-section .section-heading {
   max-width: 680px;
 }
+
+/* =================================
+   FOOTER
+================================= */
 
 .site-footer {
   background: #40344d;
@@ -766,6 +852,10 @@ textarea {
   display: none !important;
 }
 
+/* =================================
+   TABLET
+================================= */
+
 @media (max-width: 900px) {
   .site-header {
     padding: 15px 5%;
@@ -784,6 +874,10 @@ textarea {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* =================================
+   MOBILE
+================================= */
 
 @media (max-width: 650px) {
   .site-header {
@@ -844,7 +938,12 @@ textarea {
   }
 
   .account-box {
-    padding: 25px;
+    padding: 18px;
+    gap: 20px;
+  }
+
+  .account-action {
+    padding: 24px 20px;
   }
 
   .happy-hour {
@@ -872,3 +971,4 @@ textarea {
     flex-direction: column;
   }
 }
+
