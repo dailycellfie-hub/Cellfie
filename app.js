@@ -1,104 +1,190 @@
+
 /*
   CELLFIE FRONT END
 
-  Before launch:
-  1. Add your Supabase project URL and anon/publishable key.
-  2. Deploy the matching Supabase schema and secure functions.
-  3. Never place service-role keys, AI secrets, or payment secrets here.
+  SUPABASE SETUP:
+  1. Add your Supabase project URL.
+  2. Add your Supabase anon/publishable key.
+  3. Run the current Cellfie schema.sql.
+  4. Configure and test Row Level Security.
 
-  Expected secure RPC functions:
-  - get_published_weekly_challenge()
-  - submit_weekly_challenge(p_challenge_id, p_answers, p_elapsed_seconds)
-  - get_weekly_leaderboard()
-  - claim_birthday_reward()
+  SECURITY:
+  - Never place a service-role key here.
+  - Never put AI provider or payment secrets here.
+  - Admin access must be enforced by the database/server.
+  - Challenge scoring and birthday rewards must be server-side.
 
-  These functions must validate identity, permissions, attempts, scoring,
-  timing, rewards, and ranking on the server.
+  CURRENT DATABASE TABLES:
+  profiles
+  resources
+  questions
+  answers
+  saved_resources
+  chat_sessions
+  chat_messages
+  bookings
+
+  FUTURE SERVER FUNCTIONS:
+  biology-tutor
+  get_published_weekly_challenge
+  submit_weekly_challenge
+  get_weekly_leaderboard
+  claim_birthday_reward
 */
 
 document.addEventListener("DOMContentLoaded", () => {
   "use strict";
 
-  // --------------------------------------------------
-  // CONFIGURATION
-  // --------------------------------------------------
+  // ==================================================
+  // 1. CONFIGURATION
+  // ==================================================
 
   const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
   const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY";
 
   const hasSupabaseConfig =
-    window.supabase &&
+    !!window.supabase &&
     SUPABASE_URL.startsWith("https://") &&
     !SUPABASE_URL.includes("YOUR_") &&
     !SUPABASE_ANON_KEY.includes("YOUR_");
 
   const db = hasSupabaseConfig
-    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    ? window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+      )
     : null;
 
   const $ = (id) => document.getElementById(id);
 
-  const setMessage = (id, message, isError = false) => {
-    const node = $(id);
-    if (!node) return;
-    node.textContent = message;
-    node.classList.toggle("error-message", isError);
-  };
+  let currentUser = null;
+  let currentProfile = null;
+  let resourcesCache = [];
+  let savedResourceIds = new Set();
+  let activeChatSession = null;
+  let authRefreshRunning = false;
 
-  const escapeHtml = (value) =>
-    String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  // ==================================================
+  // 2. GENERAL HELPERS
+  // ==================================================
+
+  function setMessage(id, message, isError = false) {
+    const element = $(id);
+    if (!element) return;
+
+    element.textContent = message;
+    element.classList.toggle("error-message", isError);
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
       '"': "&quot;",
       "'": "&#39;"
-    })[char]);
+    })[character]);
+  }
 
-  const resourceNames = {
-    "life-cellular": "Life Is Cellular",
-    "membrane-transport": "Membrane Transport",
-    "genetics": "DNA & Inheritance",
-    "photosynthesis": "Photosynthesis",
-    "respiration": "Cellular Respiration",
-    "evolution": "Evolution",
-    "ecology": "Ecology",
-    "scientific-process": "Scientific Process"
-  };
+  function slugify(value) {
+    return String(value ?? "")
+      .toLowerCase()
+      .trim()
+      .replace(/&/g, "and")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+  }
 
-  let currentUser = null;
-  let currentProfile = null;
-
-  $("currentYear").textContent = new Date().getFullYear();
-
-  // --------------------------------------------------
-  // GENERAL HELPERS
-  // --------------------------------------------------
-
-  function formatTime(seconds) {
-    const minutes = Math.floor(seconds / 60);
-    const remaining = seconds % 60;
-    return `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
+  function showError(error, context) {
+    console.error(context, error);
   }
 
   function requireLogin(messageId, actionName) {
     if (!db) {
-      setMessage(messageId, "Connect Supabase before using " + actionName + ".", true);
+      setMessage(
+        messageId,
+        "Connect Supabase before using " + actionName + ".",
+        true
+      );
       return false;
     }
 
     if (!currentUser) {
-      setMessage(messageId, "Log in before using " + actionName + ".", true);
+      setMessage(
+        messageId,
+        "Log in before using " + actionName + ".",
+        true
+      );
       return false;
     }
 
     return true;
   }
 
+  function formatDate(value) {
+    if (!value) return "Date unavailable";
+
+    const date = new Date(value + "T00:00:00");
+
+    if (Number.isNaN(date.getTime())) return String(value);
+
+    return date.toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric"
+    });
+  }
+
+  function formatTime(value) {
+    if (!value) return "Time unavailable";
+
+    const parts = String(value).split(":");
+
+    if (parts.length < 2) return String(value);
+
+    const date = new Date();
+    date.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+
+    return date.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit"
+    });
+  }
+
+  function setButtonLoading(button, loading, loadingText = "Please wait...") {
+    if (!button) return;
+
+    if (loading) {
+      button.dataset.originalText = button.textContent;
+      button.textContent = loadingText;
+      button.disabled = true;
+    } else {
+      button.textContent =
+        button.dataset.originalText || button.textContent;
+      button.disabled = false;
+      delete button.dataset.originalText;
+    }
+  }
+
+  function getResourceTitle(card) {
+    return card.querySelector("h3")?.textContent?.trim() || "";
+  }
+
   function showLoggedOut() {
     if ($("accountForms")) $("accountForms").hidden = false;
     if ($("accountDashboard")) $("accountDashboard").hidden = true;
     if ($("welcomeName")) $("welcomeName").textContent = "student";
+    if ($("profileEmail")) $("profileEmail").textContent = "";
+
     if ($("adminPanel")) $("adminPanel").hidden = true;
+
+    savedResourceIds.clear();
+    activeChatSession = null;
+
+    updateSaveButtons();
+    showChallengeUnavailable();
+    showBirthdayUnavailable();
+    showLeaderboardUnavailable();
   }
 
   function showDashboard(profile) {
@@ -110,25 +196,48 @@ document.addEventListener("DOMContentLoaded", () => {
       currentUser?.user_metadata?.display_name ||
       "student";
 
-    if ($("welcomeName")) $("welcomeName").textContent = displayName;
-    if ($("editProfileName")) $("editProfileName").value = displayName;
-    if ($("editProfileGrade")) {
-      $("editProfileGrade").value = profile?.school_grade || "10";
+    if ($("welcomeName")) {
+      $("welcomeName").textContent = displayName;
     }
-    if ($("profileEmail")) $("profileEmail").textContent = currentUser?.email || "";
+
+    if ($("editProfileName")) {
+      $("editProfileName").value = displayName;
+    }
+
+    if ($("profileEmail")) {
+      $("profileEmail").textContent = currentUser?.email || "";
+    }
+
+    // The current profiles table only stores display_name.
+    // Do not try to write grade or birthday columns that do not exist.
 
     loadSavedResources();
     loadDashboardActivity();
     loadBadgeCollection();
   }
 
-  // --------------------------------------------------
-  // MOBILE NAVIGATION
-  // --------------------------------------------------
+  // ==================================================
+  // 3. FOOTER YEAR
+  // ==================================================
+
+  if ($("currentYear")) {
+    $("currentYear").textContent = new Date().getFullYear();
+  }
+
+  // ==================================================
+  // 4. MOBILE NAVIGATION
+  // ==================================================
 
   $("menuToggle")?.addEventListener("click", () => {
-    const open = $("mainNav")?.classList.toggle("open");
-    $("menuToggle").setAttribute("aria-expanded", String(!!open));
+    const navigation = $("mainNav");
+    if (!navigation) return;
+
+    const isOpen = navigation.classList.toggle("open");
+
+    $("menuToggle").setAttribute(
+      "aria-expanded",
+      String(isOpen)
+    );
   });
 
   document.querySelectorAll("#mainNav a").forEach((link) => {
@@ -138,18 +247,24 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // --------------------------------------------------
-  // RESOURCE SEARCH AND FILTERING
-  // --------------------------------------------------
+  // ==================================================
+  // 5. RESOURCE SEARCH AND FILTERING
+  // ==================================================
 
   function filterResources() {
-    const term = ($("resourceSearch")?.value || "").trim().toLowerCase();
-    const category = $("categoryFilter")?.value || "all";
+    const searchTerm =
+      ($("resourceSearch")?.value || "").trim().toLowerCase();
+
+    const selectedCategory =
+      $("categoryFilter")?.value || "all";
 
     document.querySelectorAll(".resource-card").forEach((card) => {
-      const matchesText = card.textContent.toLowerCase().includes(term);
+      const matchesText =
+        card.textContent.toLowerCase().includes(searchTerm);
+
       const matchesCategory =
-        category === "all" || card.dataset.category === category;
+        selectedCategory === "all" ||
+        card.dataset.category === selectedCategory;
 
       card.hidden = !(matchesText && matchesCategory);
     });
@@ -158,18 +273,87 @@ document.addEventListener("DOMContentLoaded", () => {
   $("resourceSearch")?.addEventListener("input", filterResources);
   $("categoryFilter")?.addEventListener("change", filterResources);
 
+  // ==================================================
+  // 6. LOAD PUBLISHED RESOURCES
+  // ==================================================
+
+  async function loadResources() {
+    if (!db) return;
+
+    const { data, error } = await db
+      .from("resources")
+      .select("id,title,description,category,document_url")
+      .eq("is_published", true)
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      showError(error, "Resource loading error");
+      return;
+    }
+
+    resourcesCache = data || [];
+
+    document.querySelectorAll(".resource-card").forEach((card) => {
+      const title = getResourceTitle(card);
+      const resource = resourcesCache.find(
+        (item) => slugify(item.title) === slugify(title)
+      );
+
+      if (!resource) return;
+
+      card.dataset.databaseResourceId = resource.id;
+
+      const description = card.querySelector(
+        ".resource-description"
+      );
+
+      if (description && resource.description) {
+        description.textContent = resource.description;
+      }
+
+      const link = card.querySelector(".resource-link");
+
+      if (link && resource.document_url) {
+        link.href = resource.document_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.removeAttribute("aria-disabled");
+      }
+
+      const saveButton = card.querySelector(
+        ".save-resource-button"
+      );
+
+      if (saveButton) {
+        saveButton.dataset.resourceId = resource.id;
+        saveButton.disabled = false;
+      }
+    });
+
+    updateSaveButtons();
+  }
+
+  // ==================================================
+  // 7. GOOGLE DOCS LINK VALIDATION
+  // ==================================================
+
   document.querySelectorAll(".resource-link").forEach((link) => {
     link.addEventListener("click", (event) => {
-      if (!link.getAttribute("href") || link.getAttribute("href") === "#") {
+      const url = link.getAttribute("href");
+
+      if (!url || url === "#") {
         event.preventDefault();
-        alert("Add the matching Google Docs URL to this resource before publishing it.");
+
+        alert(
+          "This study resource does not have a document link yet."
+        );
       }
     });
   });
 
-  // --------------------------------------------------
-  // DASHBOARD NAVIGATION
-  // --------------------------------------------------
+  // ==================================================
+  // 8. DASHBOARD TABS
+  // ==================================================
 
   document.querySelectorAll("[data-dashboard-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
@@ -180,45 +364,75 @@ document.addEventListener("DOMContentLoaded", () => {
       });
 
       document.querySelectorAll("[data-dashboard-panel]").forEach((panel) => {
-        panel.hidden = panel.dataset.dashboardPanel !== target;
+        panel.hidden =
+          panel.dataset.dashboardPanel !== target;
       });
     });
   });
 
-  // --------------------------------------------------
-  // SUPABASE SESSION AND ACCOUNTS
-  // --------------------------------------------------
+  // ==================================================
+  // 9. AUTHENTICATION AND STUDENT ACCOUNTS
+  // ==================================================
 
   async function refreshSession() {
     if (!db) {
+      currentUser = null;
+      currentProfile = null;
       showLoggedOut();
-      setMessage("signupMessage", "Connect Supabase to enable student accounts.");
+
+      setMessage(
+        "signupMessage",
+        "Connect Supabase to enable student accounts."
+      );
+
       return;
     }
 
-    const { data, error } = await db.auth.getSession();
+    if (authRefreshRunning) return;
 
-    if (error) console.error("Session error:", error.message);
+    authRefreshRunning = true;
 
-    currentUser = data?.session?.user || null;
+    try {
+      const { data, error } = await db.auth.getSession();
 
-    if (currentUser) {
+      if (error) throw error;
+
+      currentUser = data?.session?.user || null;
+
+      if (!currentUser) {
+        currentProfile = null;
+        showLoggedOut();
+        return;
+      }
+
       const { data: profile, error: profileError } = await db
         .from("profiles")
-        .select("*")
+        .select("id,display_name,created_at")
         .eq("id", currentUser.id)
         .maybeSingle();
 
-      if (profileError) console.error("Profile error:", profileError.message);
+      if (profileError) throw profileError;
 
       currentProfile = profile || null;
+
       showDashboard(currentProfile);
-      await checkAdminAccess();
-    } else {
-      currentProfile = null;
+
+      // The current schema has no admin role column.
+      // Therefore, the admin interface stays hidden.
+      if ($("adminPanel")) {
+        $("adminPanel").hidden = true;
+      }
+
+      await loadResources();
+    } catch (error) {
+      showError(error, "Session refresh error");
       showLoggedOut();
+    } finally {
+      authRefreshRunning = false;
     }
   }
+
+  // SIGN UP
 
   $("signupForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -226,970 +440,766 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!db) {
       return setMessage(
         "signupMessage",
-        "Supabase is not connected. Add your project URL and anon key in app.js.",
+        "Supabase is not connected. Add your project URL and public key.",
         true
       );
     }
 
-    const displayName = $("signupName").value.trim();
-    const email = $("signupEmail").value.trim();
-    const password = $("signupPassword").value;
-    const birthdayValue = $("signupBirthday").value;
-    const grade = $("signupGrade").value;
-
-    if (!birthdayValue || !grade) {
-      return setMessage("signupMessage", "Complete the birthday and grade fields.", true);
-    }
-
-    if (displayName.length < 2) {
-      return setMessage("signupMessage", "Choose a display name with at least two characters.", true);
-    }
-
-    const [, month, day] = birthdayValue.split("-").map(Number);
-
-    const { data, error } = await db.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          display_name: displayName,
-          birthday_month: month,
-          birthday_day: day,
-          school_grade: grade
-        }
-      }
-    });
-
-    if (error) {
-      return setMessage("signupMessage", error.message, true);
-    }
-
-    setMessage(
-      "signupMessage",
-      data.session
-        ? "Account created. You are signed in."
-        : "Account created. Check your email to confirm your account."
+    const button = $("signupForm").querySelector(
+      'button[type="submit"]'
     );
 
-    if (data.user && data.session) await refreshSession();
+    const displayName = $("signupName")?.value.trim() || "";
+    const email = $("signupEmail")?.value.trim() || "";
+    const password = $("signupPassword")?.value || "";
+
+    if (displayName.length < 2) {
+      return setMessage(
+        "signupMessage",
+        "Your display name must contain at least two characters.",
+        true
+      );
+    }
+
+    if (password.length < 8) {
+      return setMessage(
+        "signupMessage",
+        "Your password must contain at least eight characters.",
+        true
+      );
+    }
+
+    setButtonLoading(button, true, "Creating account...");
+
+    try {
+      const { data, error } = await db.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            display_name: displayName
+          }
+        }
+      });
+
+      if (error) throw error;
+
+      if (data.session) {
+        setMessage("signupMessage", "Your account has been created.");
+
+        currentUser = data.user;
+        await refreshSession();
+      } else {
+        setMessage(
+          "signupMessage",
+          "Account created. Check your email to confirm your account before logging in."
+        );
+      }
+    } catch (error) {
+      setMessage(
+        "signupMessage",
+        error.message || "Account creation failed.",
+        true
+      );
+    } finally {
+      setButtonLoading(button, false);
+    }
   });
+
+  // LOGIN
 
   $("loginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     if (!db) {
-      return setMessage("loginMessage", "Supabase is not connected.", true);
+      return setMessage(
+        "loginMessage",
+        "Supabase is not connected.",
+        true
+      );
     }
 
-    const { error } = await db.auth.signInWithPassword({
-      email: $("loginEmail").value.trim(),
-      password: $("loginPassword").value
-    });
+    const button = $("loginForm").querySelector(
+      'button[type="submit"]'
+    );
 
-    if (error) return setMessage("loginMessage", error.message, true);
+    setButtonLoading(button, true, "Logging in...");
 
-    setMessage("loginMessage", "Logged in.");
-    await refreshSession();
+    try {
+      const { error } = await db.auth.signInWithPassword({
+        email: $("loginEmail")?.value.trim() || "",
+        password: $("loginPassword")?.value || ""
+      });
+
+      if (error) throw error;
+
+      setMessage("loginMessage", "Login successful.");
+      await refreshSession();
+    } catch (error) {
+      setMessage(
+        "loginMessage",
+        error.message || "Login failed.",
+        true
+      );
+    } finally {
+      setButtonLoading(button, false);
+    }
   });
 
+  // PASSWORD RESET
+
   $("showReset")?.addEventListener("click", () => {
-    if ($("resetPasswordPanel")) {
-      $("resetPasswordPanel").hidden = !$("resetPasswordPanel").hidden;
-    }
+    const panel = $("resetPasswordPanel");
+    if (!panel) return;
+
+    panel.hidden = !panel.hidden;
   });
 
   $("sendResetButton")?.addEventListener("click", async () => {
     if (!db) {
-      return setMessage("resetMessage", "Supabase is not connected.", true);
+      return setMessage(
+        "resetMessage",
+        "Supabase is not connected.",
+        true
+      );
     }
 
-    const email = $("resetEmail").value.trim();
+    const email = $("resetEmail")?.value.trim() || "";
 
     if (!email) {
-      return setMessage("resetMessage", "Enter your account email.", true);
+      return setMessage(
+        "resetMessage",
+        "Enter your account email.",
+        true
+      );
     }
 
-    const { error } = await db.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin + window.location.pathname
-    });
+    try {
+      const { error } = await db.auth.resetPasswordForEmail(
+        email,
+        {
+          redirectTo:
+            window.location.origin + window.location.pathname
+        }
+      );
 
-    setMessage(
-      "resetMessage",
-      error
-        ? error.message
-        : "If that email belongs to an account, a reset link has been sent.",
-      !!error
-    );
+      if (error) throw error;
+
+      setMessage(
+        "resetMessage",
+        "If that email belongs to an account, a password reset link has been sent."
+      );
+    } catch (error) {
+      setMessage(
+        "resetMessage",
+        error.message || "Could not send the reset email.",
+        true
+      );
+    }
   });
+
+  // LOGOUT
 
   $("logoutButton")?.addEventListener("click", async () => {
     if (!db) return;
 
-    const { error } = await db.auth.signOut();
+    try {
+      const { error } = await db.auth.signOut();
 
-    if (error) return alert(error.message);
+      if (error) throw error;
 
-    currentUser = null;
-    currentProfile = null;
-    showLoggedOut();
+      currentUser = null;
+      currentProfile = null;
+
+      showLoggedOut();
+    } catch (error) {
+      alert(error.message || "Could not log out.");
+    }
   });
+
+  // PROFILE UPDATE
 
   $("profileForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    if (!db || !currentUser) {
-      return setMessage("profileMessage", "Log in first.", true);
+    if (!requireLogin("profileMessage", "profile editing")) return;
+
+    const display_name =
+      $("editProfileName")?.value.trim() || "";
+
+    if (display_name.length < 2) {
+      return setMessage(
+        "profileMessage",
+        "Your display name must contain at least two characters.",
+        true
+      );
     }
 
-    const display_name = $("editProfileName").value.trim();
-    const school_grade = $("editProfileGrade").value;
+    const button = $("profileForm").querySelector(
+      'button[type="submit"]'
+    );
 
-    const { error } = await db
-      .from("profiles")
-      .update({ display_name, school_grade })
-      .eq("id", currentUser.id);
+    setButtonLoading(button, true, "Saving...");
 
-    if (error) return setMessage("profileMessage", error.message, true);
+    try {
+      const { error } = await db
+        .from("profiles")
+        .update({ display_name })
+        .eq("id", currentUser.id);
 
-    currentProfile = { ...currentProfile, display_name, school_grade };
+      if (error) throw error;
 
-    $("welcomeName").textContent = display_name;
-    setMessage("profileMessage", "Profile updated.");
+      currentProfile = {
+        ...currentProfile,
+        display_name
+      };
+
+      if ($("welcomeName")) {
+        $("welcomeName").textContent = display_name;
+      }
+
+      setMessage("profileMessage", "Your profile has been updated.");
+    } catch (error) {
+      setMessage(
+        "profileMessage",
+        error.message || "Could not update your profile.",
+        true
+      );
+    } finally {
+      setButtonLoading(button, false);
+    }
   });
 
-  // --------------------------------------------------
-  // SAVED RESOURCES
-  // --------------------------------------------------
+  // ==================================================
+  // 10. SAVED RESOURCES
+  // ==================================================
 
   async function loadSavedResources() {
     if (!db || !currentUser) return;
 
-    const { data, error } = await db
-      .from("saved_resources")
-      .select("resource_key")
-      .eq("student_id", currentUser.id);
+    try {
+      const { data, error } = await db
+        .from("saved_resources")
+        .select("id,resource_id")
+        .eq("student_id", currentUser.id);
 
-    if (error) {
-      console.warn("Could not load saved resources:", error.message);
+      if (error) throw error;
+
+      savedResourceIds = new Set(
+        (data || []).map((row) => row.resource_id)
+      );
+
+      if ($("savedNotesCount")) {
+        $("savedNotesCount").textContent =
+          savedResourceIds.size;
+      }
+
+      renderSavedResources(data || []);
+      updateSaveButtons();
+    } catch (error) {
+      showError(error, "Saved resource loading error");
+
+      if ($("savedResourcesList")) {
+        $("savedResourcesList").textContent =
+          "Could not load saved resources.";
+      }
+    }
+  }
+
+  function renderSavedResources(rows) {
+    const container = $("savedResourcesList");
+    if (!container) return;
+
+    if (!rows.length) {
+      container.textContent = "No saved resources yet.";
       return;
     }
 
-    const keys = (data || []).map((row) => row.resource_key);
+    container.innerHTML = rows.map((row) => {
+      const resource = resourcesCache.find(
+        (item) => item.id === row.resource_id
+      );
 
-    if ($("savedNotesCount")) {
-      $("savedNotesCount").textContent = keys.length;
-    }
+      const title = resource?.title || "Saved study resource";
 
-    if ($("savedResourcesList")) {
-      $("savedResourcesList").innerHTML = keys.length
-        ? keys.map((key) => `
-          <div class="saved-item">
-            <span>${escapeHtml(resourceNames[key] || key)}</span>
-            <button class="text-button unsave-resource" data-key="${escapeHtml(key)}" type="button">Remove</button>
-          </div>
-        `).join("")
-        : "No saved resources yet.";
-    }
+      return `
+        <div class="saved-item">
+          <span>${escapeHtml(title)}</span>
+          <button
+            class="text-button unsave-resource"
+            type="button"
+            data-resource-id="${escapeHtml(row.resource_id)}"
+          >
+            Remove
+          </button>
+        </div>
+      `;
+    }).join("");
+  }
 
+  function updateSaveButtons() {
     document.querySelectorAll(".save-resource-button").forEach((button) => {
-      const saved = keys.includes(button.dataset.resourceId);
-      button.textContent = saved ? "♥ Saved" : "♡ Save resource";
+      const resourceId = button.dataset.resourceId;
+
+      if (!resourceId || resourceId.startsWith("YOUR_")) {
+        button.disabled = true;
+        button.textContent = "Unavailable";
+        return;
+      }
+
+      const isSaved = savedResourceIds.has(resourceId);
+
+      button.disabled = !currentUser || !db;
+      button.textContent = isSaved
+        ? "♥ Saved"
+        : "♡ Save resource";
     });
   }
 
-  document.querySelectorAll(".save-resource-button").forEach((button) => {
-    button.addEventListener("click", async () => {
-      if (!db || !currentUser) {
-        return alert("Log in to save resources.");
-      }
+  async function toggleSavedResource(resourceId) {
+    if (!requireLogin("questionMessage", "saved resources")) return;
 
-      const resource_key = button.dataset.resourceId;
+    if (!resourceId) {
+      alert("This resource is not connected to the resources database yet.");
+      return;
+    }
 
-      const { data: existing, error: findError } = await db
-        .from("saved_resources")
-        .select("id")
-        .eq("student_id", currentUser.id)
-        .eq("resource_key", resource_key)
-        .maybeSingle();
+    try {
+      if (savedResourceIds.has(resourceId)) {
+        const { error } = await db
+          .from("saved_resources")
+          .delete()
+          .eq("student_id", currentUser.id)
+          .eq("resource_id", resourceId);
 
-      if (findError) return alert(findError.message);
-
-      const result = existing
-        ? await db.from("saved_resources").delete().eq("id", existing.id)
-        : await db.from("saved_resources").insert({
+        if (error) throw error;
+      } else {
+        const { error } = await db
+          .from("saved_resources")
+          .insert({
             student_id: currentUser.id,
-            resource_key
+            resource_id: resourceId
           });
 
-      if (result.error) return alert(result.error.message);
+        if (error) throw error;
+      }
 
       await loadSavedResources();
-    });
+    } catch (error) {
+      alert(error.message || "Could not update saved resources.");
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const saveButton = event.target.closest(".save-resource-button");
+
+    if (saveButton) {
+      toggleSavedResource(saveButton.dataset.resourceId);
+      return;
+    }
+
+    const removeButton = event.target.closest(".unsave-resource");
+
+    if (removeButton) {
+      toggleSavedResource(removeButton.dataset.resourceId);
+    }
   });
 
-  $("savedResourcesList")?.addEventListener("click", async (event) => {
-    const button = event.target.closest(".unsave-resource");
-
-    if (!button || !db || !currentUser) return;
-
-    const { error } = await db
-      .from("saved_resources")
-      .delete()
-      .eq("student_id", currentUser.id)
-      .eq("resource_key", button.dataset.key);
-
-    if (error) return alert(error.message);
-
-    await loadSavedResources();
-  });
-
-  // --------------------------------------------------
-  // PRIVATE QUESTIONS
-  // --------------------------------------------------
+  // ==================================================
+  // 11. PRIVATE QUESTIONS AND ANSWERS
+  // ==================================================
 
   $("questionForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    if (!db || !currentUser) {
+    if (!requireLogin("questionMessage", "private questions")) return;
+
+    const topic = $("questionTopic")?.value.trim() || "";
+    const question = $("questionText")?.value.trim() || "";
+
+    if (!topic || !question) {
       return setMessage(
         "questionMessage",
-        "Log in before submitting a private question.",
+        "Complete both fields before submitting.",
         true
       );
     }
 
-    const topic = $("questionTopic").value.trim();
-    const question = $("questionText").value.trim();
+    const button = $("questionForm").querySelector(
+      'button[type="submit"]'
+    );
 
-    if (!topic || !question) {
-      return setMessage("questionMessage", "Complete both fields.", true);
+    setButtonLoading(button, true, "Submitting...");
+
+    try {
+      const { error } = await db
+        .from("questions")
+        .insert({
+          student_id: currentUser.id,
+          topic,
+          question
+        });
+
+      if (error) throw error;
+
+      $("questionForm").reset();
+
+      setMessage(
+        "questionMessage",
+        "Your question has been submitted privately."
+      );
+
+      await loadDashboardActivity();
+    } catch (error) {
+      setMessage(
+        "questionMessage",
+        error.message || "Could not submit your question.",
+        true
+      );
+    } finally {
+      setButtonLoading(button, false);
     }
-
-    const { error } = await db.from("questions").insert({
-      student_id: currentUser.id,
-      topic,
-      question
-    });
-
-    if (error) {
-      return setMessage("questionMessage", error.message, true);
-    }
-
-    $("questionForm").reset();
-    setMessage("questionMessage", "Your question was submitted privately.");
-    loadDashboardActivity();
   });
 
-  // --------------------------------------------------
-  // STUDENT ACTIVITY
-  // --------------------------------------------------
-
-  async function loadDashboardActivity() {
+  async function loadQuestionHistory() {
     if (!db || !currentUser) return;
 
-    const { data: questions, error: questionError } = await db
-      .from("questions")
-      .select("topic,status,created_at")
-      .eq("student_id", currentUser.id)
-      .order("created_at", { ascending: false })
-      .limit(10);
-
-    if (questionError) console.warn(questionError.message);
-
-    if ($("questionHistory")) {
-      $("questionHistory").innerHTML =
-        "<h4>Your questions</h4>" +
-        ((questions || []).length
-          ? questions.map((question) =>
-              `<p>${escapeHtml(question.topic)} · ${escapeHtml(question.status)}</p>`
-            ).join("")
-          : "<p>No questions submitted yet.</p>");
-    }
-
-    const { data: bookings, error: bookingError } = await db
-      .from("bookings")
-      .select("session_date,start_time,duration_minutes,status")
-      .eq("student_id", currentUser.id)
-      .order("created_at", { ascending: false })
-      .limit(10);
-
-    if (bookingError) console.warn(bookingError.message);
-
-    if ($("bookingHistory")) {
-      $("bookingHistory").innerHTML =
-        "<h4>Tutoring bookings</h4>" +
-        ((bookings || []).length
-          ? bookings.map((booking) =>
-              `<p>${escapeHtml(booking.session_date)} · ${escapeHtml(booking.start_time)} · ${booking.duration_minutes} min · ${escapeHtml(booking.status)}</p>`
-            ).join("")
-          : "<p>No tutoring bookings yet.</p>");
-    }
-  }
-
-  // --------------------------------------------------
-  // BADGES
-  // --------------------------------------------------
-
-  async function loadBadgeCollection() {
-    if (!db || !currentUser) return;
+    const container = $("questionHistory");
+    if (!container) return;
 
     const { data, error } = await db
-      .from("student_badges")
-      .select("badges(name,description)")
-      .eq("student_id", currentUser.id);
+      .from("questions")
+      .select(`
+        id,
+        topic,
+        question,
+        status,
+        created_at,
+        answers (
+          answer,
+          created_at
+        )
+      `)
+      .eq("student_id", currentUser.id)
+      .order("created_at", { ascending: false })
+      .limit(20);
 
     if (error) {
-      console.warn("Could not load badges:", error.message);
+      showError(error, "Question history error");
+      container.textContent = "Could not load your question history.";
       return;
     }
 
-    const badges = (data || [])
-      .map((row) => row.badges)
-      .filter(Boolean);
+    if (!data?.length) {
+      container.innerHTML =
+        "<h4>Your questions</h4><p>You have not submitted any questions yet.</p>";
+      return;
+    }
 
+    container.innerHTML = `
+      <h4>Your questions</h4>
+      ${data.map((item) => `
+        <article class="challenge-explanation">
+          <strong>${escapeHtml(item.topic)}</strong>
+          <p>${escapeHtml(item.question)}</p>
+          <p class="small-note">
+            Status: ${escapeHtml(item.status)}
+            · ${escapeHtml(formatDate(item.created_at.slice(0, 10)))}
+          </p>
+          ${(item.answers || []).map((answer) => `
+            <div class="notice">
+              <strong>Response</strong>
+              <p>${escapeHtml(answer.answer)}</p>
+            </div>
+          `).join("")}
+        </article>
+      `).join("")}
+    `;
+  }
+
+  // ==================================================
+  // 12. BOOKINGS AND STUDENT ACTIVITY
+  // ==================================================
+
+  async function loadBookingHistory() {
+    if (!db || !currentUser) return;
+
+    const container = $("bookingHistory");
+    if (!container) return;
+
+    const { data, error } = await db
+      .from("bookings")
+      .select(`
+        id,
+        session_date,
+        session_time,
+        duration,
+        topic,
+        status,
+        created_at
+      `)
+      .eq("student_id", currentUser.id)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (error) {
+      showError(error, "Booking history error");
+      container.textContent = "Could not load booking history.";
+      return;
+    }
+
+    if (!data?.length) {
+      container.innerHTML =
+        "<h4>Tutoring bookings</h4><p>You do not have any booking requests yet.</p>";
+      return;
+    }
+
+    container.innerHTML = `
+      <h4>Tutoring bookings</h4>
+      ${data.map((booking) => `
+        <article class="challenge-explanation">
+          <strong>${escapeHtml(booking.topic || "Tutoring session")}</strong>
+          <p>
+            ${escapeHtml(formatDate(booking.session_date))}
+            · ${escapeHtml(formatTime(booking.session_time))}
+          </p>
+          <p>
+            ${escapeHtml(booking.duration)} minutes
+            · Status: ${escapeHtml(booking.status)}
+          </p>
+        </article>
+      `).join("")}
+    `;
+  }
+
+  async function loadDashboardActivity() {
+    await Promise.all([
+      loadQuestionHistory(),
+      loadBookingHistory()
+    ]);
+  }
+
+  // ==================================================
+  // 13. BADGES
+  // ==================================================
+
+  async function loadBadgeCollection() {
     if ($("earnedBadgesCount")) {
-      $("earnedBadgesCount").textContent = badges.length;
+      $("earnedBadgesCount").textContent = "—";
     }
 
     if ($("badgeCollection")) {
-      $("badgeCollection").innerHTML = badges.length
-        ? badges.map((badge) => `
-            <span class="badge-pill" title="${escapeHtml(badge.description)}">
-              ${escapeHtml(badge.name)}
-            </span>
-          `).join("")
-        : "No badges earned yet.";
+      $("badgeCollection").textContent =
+        "Badge tracking will be available after the badge tables are added to the database.";
     }
   }
 
-  // --------------------------------------------------
-  // TUTORING AVAILABILITY
-  // --------------------------------------------------
+  // ==================================================
+  // 14. TUTORING BOOKING REQUESTS
+  // ==================================================
 
-  async function loadAvailableSlots() {
-    const date = $("sessionDate")?.value;
-    const duration = Number($("sessionLength")?.value);
-    const select = $("sessionTime");
+  function setMinimumBookingDate() {
+    const dateInput = $("sessionDate");
+    if (!dateInput) return;
 
-    if (!select) return;
+    const now = new Date();
+    const localDate = new Date(
+      now.getTime() - now.getTimezoneOffset() * 60000
+    ).toISOString().slice(0, 10);
 
-    select.innerHTML = '<option value="">Loading available times...</option>';
-
-    if (!db || !date) {
-      select.innerHTML = '<option value="">Choose a date first</option>';
-      return;
-    }
-
-    const { data, error } = await db
-      .from("availability_slots")
-      .select("id,start_time,duration_minutes,is_happy_hour,price_cents")
-      .eq("session_date", date)
-      .eq("duration_minutes", duration)
-      .eq("is_available", true)
-      .order("start_time");
-
-    if (error) {
-      select.innerHTML = '<option value="">Availability unavailable</option>';
-      return setMessage(
-        "bookingMessage",
-        "Could not load availability: " + error.message,
-        true
-      );
-    }
-
-    select.innerHTML = '<option value="">Choose an available time</option>';
-
-    (data || []).forEach((slot) => {
-      const option = document.createElement("option");
-      option.value = slot.id;
-
-      const price = (Number(slot.price_cents) / 100).toFixed(2);
-      const time = String(slot.start_time).slice(0, 5);
-
-      option.textContent =
-        `${time}${slot.is_happy_hour ? " · Happy Hour" : ""} · $${price}`;
-
-      select.appendChild(option);
-    });
-
-    if (!data?.length) {
-      select.innerHTML =
-        '<option value="">No available times for this date and length</option>';
-    }
+    dateInput.min = localDate;
   }
 
-  $("sessionDate")?.addEventListener("change", loadAvailableSlots);
-  $("sessionLength")?.addEventListener("change", loadAvailableSlots);
+  setMinimumBookingDate();
 
-  if ($("sessionDate")) {
-    $("sessionDate").min = new Date().toISOString().slice(0, 10);
-  }
+  // The current schema does not contain availability_slots.
+  // This is a booking request form, not a live availability calendar.
+
+  $("sessionDate")?.addEventListener("change", () => {
+    setMessage(
+      "bookingMessage",
+      "Choose a preferred time. Your request will remain pending until reviewed."
+    );
+  });
+
+  $("sessionLength")?.addEventListener("change", () => {
+    setMessage(
+      "bookingMessage",
+      "Your selected session length will be included in the request."
+    );
+  });
 
   $("bookingForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    if (!db || !currentUser) {
+    if (!requireLogin("bookingMessage", "tutoring bookings")) return;
+
+    const sessionDate = $("sessionDate")?.value || "";
+    const sessionTime = $("sessionTime")?.value || "";
+    const duration = Number($("sessionLength")?.value);
+    const topic = $("sessionType")?.value.trim() || "";
+
+    if (!sessionDate || !sessionTime || !topic) {
       return setMessage(
         "bookingMessage",
-        "Log in before requesting a tutoring session.",
+        "Complete the date, preferred time, and tutoring topic.",
         true
       );
     }
 
-    const slot_id = $("sessionTime").value;
-
-    if (!slot_id) {
-      return setMessage("bookingMessage", "Choose an available time.", true);
+    if (![30, 60, 90].includes(duration)) {
+      return setMessage(
+        "bookingMessage",
+        "Choose a valid session length.",
+        true
+      );
     }
 
-    const { error } = await db.rpc("request_booking", {
-      p_slot_id: slot_id,
-      p_topic: $("sessionType").value.trim(),
-      p_student_grade: $("sessionGrade").value,
-      p_notes: $("sessionNotes").value.trim()
-    });
+    const selectedDate = new Date(sessionDate + "T00:00:00");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-    if (error) {
-      return setMessage("bookingMessage", error.message, true);
+    if (selectedDate < today) {
+      return setMessage(
+        "bookingMessage",
+        "Choose a future date.",
+        true
+      );
     }
 
-    setMessage(
-      "bookingMessage",
-      "Your booking request was recorded. Payment is not connected, so this is not a paid or final confirmed reservation."
+    const button = $("bookingForm").querySelector(
+      'button[type="submit"]'
     );
 
-    $("bookingForm").reset();
+    setButtonLoading(button, true, "Sending request...");
 
-    if ($("sessionTime")) {
-      $("sessionTime").innerHTML =
-        '<option value="">Choose a date and length first</option>';
-    }
+    try {
+      const { error } = await db
+        .from("bookings")
+        .insert({
+          student_id: currentUser.id,
+          session_date: sessionDate,
+          session_time: sessionTime,
+          duration,
+          topic
+        });
 
-    loadDashboardActivity();
-  });
+      if (error) throw error;
 
-  // --------------------------------------------------
-  // WEEKLY CHALLENGE
-  // --------------------------------------------------
+      $("bookingForm").reset();
 
-  let activeChallenge = null;
-  let challengeQuestions = [];
-  let challengeAnswers = {};
-  let challengeIndex = 0;
-  let challengeStartTime = null;
-  let challengeTimerInterval = null;
-  let challengeElapsedSeconds = 0;
-  let challengeSubmitted = false;
-
-  function stopChallengeTimer() {
-    if (challengeTimerInterval) {
-      clearInterval(challengeTimerInterval);
-      challengeTimerInterval = null;
-    }
-  }
-
-  function startChallengeTimer() {
-    stopChallengeTimer();
-    challengeStartTime = Date.now();
-
-    challengeTimerInterval = setInterval(() => {
-      if (!challengeStartTime || challengeSubmitted) return;
-
-      challengeElapsedSeconds = Math.floor(
-        (Date.now() - challengeStartTime) / 1000
+      setMessage(
+        "bookingMessage",
+        "Your tutoring request has been submitted and is pending review. This does not confirm a booking or process payment."
       );
 
-      const timer = $("challengeTimer");
-      if (timer) timer.textContent = formatTime(challengeElapsedSeconds);
-    }, 1000);
-  }
-
-  function getQuestionOptions(question) {
-    if (Array.isArray(question.options)) return question.options;
-
-    return [
-      question.option_a,
-      question.option_b,
-      question.option_c,
-      question.option_d
-    ].filter(Boolean);
-  }
-
-  function renderChallengeQuestion() {
-    const area = $("challengeArea");
-    if (!area || !challengeQuestions.length) return;
-
-    const question = challengeQuestions[challengeIndex];
-    const total = challengeQuestions.length;
-    const progress = ((challengeIndex + 1) / total) * 100;
-    const selectedAnswer = challengeAnswers[question.id] ?? "";
-
-    const options = getQuestionOptions(question);
-
-    area.innerHTML = `
-      <div class="challenge-card">
-        <div class="challenge-topline">
-          <span>Question ${challengeIndex + 1} of ${total}</span>
-          <span class="challenge-timer" id="challengeTimer">${formatTime(challengeElapsedSeconds)}</span>
-        </div>
-
-        <div class="challenge-progress">
-          <div class="challenge-progress-fill" style="width:${progress}%"></div>
-        </div>
-
-        <p class="challenge-question-type">${escapeHtml(question.type || "Biology question")}</p>
-        <div class="challenge-question">${escapeHtml(question.prompt || question.question || "")}</div>
-
-        ${question.data_text ? `
-          <div class="notice">${escapeHtml(question.data_text)}</div>
-        ` : ""}
-
-        <div class="challenge-options">
-          ${options.map((option, index) => {
-            const value = String(index);
-            const selected = String(selectedAnswer) === value;
-
-            return `
-              <label class="challenge-option ${selected ? "selected" : ""}">
-                <input
-                  type="radio"
-                  name="challengeAnswer"
-                  value="${value}"
-                  ${selected ? "checked" : ""}
-                >
-                <span>${escapeHtml(option)}</span>
-              </label>
-            `;
-          }).join("")}
-        </div>
-
-        <div class="challenge-navigation">
-          <button class="button secondary" id="challengePrevious" type="button"
-            ${challengeIndex === 0 ? "disabled" : ""}>Previous</button>
-          <button class="button primary" id="challengeNext" type="button">
-            ${challengeIndex === total - 1 ? "Review answers" : "Next question"}
-          </button>
-        </div>
-      </div>
-    `;
-
-    area.querySelectorAll('input[name="challengeAnswer"]').forEach((input) => {
-      input.addEventListener("change", () => {
-        challengeAnswers[question.id] = input.value;
-
-        area.querySelectorAll(".challenge-option").forEach((label) => {
-          label.classList.toggle(
-            "selected",
-            label.querySelector("input")?.checked || false
-          );
-        });
-      });
-    });
-
-    $("challengePrevious")?.addEventListener("click", () => {
-      if (challengeIndex > 0) {
-        challengeIndex--;
-        renderChallengeQuestion();
-      }
-    });
-
-    $("challengeNext")?.addEventListener("click", () => {
-      if (challengeIndex < total - 1) {
-        challengeIndex++;
-        renderChallengeQuestion();
-      } else {
-        renderChallengeReview();
-      }
-    });
-  }
-
-  function renderChallengeReview() {
-    stopChallengeTimer();
-
-    const area = $("challengeArea");
-    if (!area) return;
-
-    const unanswered = challengeQuestions.filter(
-      (question) => challengeAnswers[question.id] === undefined
-    ).length;
-
-    area.innerHTML = `
-      <div class="challenge-card">
-        <h3>Review your answers</h3>
-        <p>You have answered ${challengeQuestions.length - unanswered} of ${challengeQuestions.length} questions.</p>
-        ${unanswered
-          ? `<p class="notice">${unanswered} question(s) are unanswered. You can return to them before submitting.</p>`
-          : `<p class="notice">All questions have an answer. Review them before submitting.</p>`
-        }
-        <div class="challenge-review-list">
-          ${challengeQuestions.map((question, index) => `
-            <div class="challenge-review-item">
-              <span>Question ${index + 1}</span>
-              <strong>${challengeAnswers[question.id] === undefined ? "Not answered" : "Answered"}</strong>
-            </div>
-          `).join("")}
-        </div>
-        <div class="challenge-navigation">
-          <button class="button secondary" id="returnToChallenge" type="button">Return to questions</button>
-          <button class="button primary" id="submitChallenge" type="button">Submit challenge</button>
-        </div>
-        <p class="small-note">Your scored attempt is final. The server enforces the weekly attempt limit.</p>
-      </div>
-    `;
-
-    $("returnToChallenge")?.addEventListener("click", () => {
-      challengeIndex = 0;
-      startChallengeTimer();
-      renderChallengeQuestion();
-    });
-
-    $("submitChallenge")?.addEventListener("click", submitChallenge);
-  }
-
-  async function loadWeeklyChallenge() {
-    if (!requireLogin("challengeMessage", "weekly challenges")) return;
-
-    const button = $("loadChallengeButton");
-    if (button) button.disabled = true;
-
-    setMessage("challengeMessage", "Checking for this week's published challenge...");
-
-    const { data, error } = await db.rpc("get_published_weekly_challenge");
-
-    if (button) button.disabled = false;
-
-    if (error) {
-      return setMessage(
-        "challengeMessage",
-        "The challenge service is not ready. The secure challenge function must be deployed first.",
+      await loadBookingHistory();
+    } catch (error) {
+      setMessage(
+        "bookingMessage",
+        error.message || "Could not submit your booking request.",
         true
       );
+    } finally {
+      setButtonLoading(button, false);
+    }
+  });
+
+  // ==================================================
+  // 15. WEEKLY CHALLENGES
+  // ==================================================
+
+  function showChallengeUnavailable() {
+    if ($("challengeArea")) {
+      $("challengeArea").innerHTML = "";
     }
 
-    const challenge = Array.isArray(data) ? data[0] : data;
-
-    if (!challenge) {
-      return setMessage(
-        "challengeMessage",
-        "There is no published challenge available right now."
-      );
-    }
-
-    if (challenge.already_attempted) {
+    if ($("challengeMessage")) {
       setMessage(
         "challengeMessage",
-        "You have already used your scored attempt for this week's challenge."
-      );
-
-      if (challenge.result) renderChallengeResults(challenge.result);
-      return;
-    }
-
-    const questions = challenge.questions || challenge.challenge_questions || [];
-
-    if (!questions.length) {
-      return setMessage(
-        "challengeMessage",
-        "The published challenge does not contain any questions yet.",
-        true
+        "Weekly challenges are not connected yet. The challenge database tables and secure scoring functions still need to be created."
       );
     }
 
-    activeChallenge = challenge;
-    challengeQuestions = questions;
-    challengeAnswers = {};
-    challengeIndex = 0;
-    challengeElapsedSeconds = 0;
-    challengeSubmitted = false;
-
-    setMessage("challengeMessage", "Challenge loaded. Your timer starts now.");
-    startChallengeTimer();
-    renderChallengeQuestion();
-  }
-
-  async function submitChallenge() {
-    if (!activeChallenge || challengeSubmitted) return;
-
-    if (!requireLogin("challengeMessage", "challenge submission")) return;
-
-    const button = $("submitChallenge");
-    if (button) button.disabled = true;
-
-    challengeSubmitted = true;
-    stopChallengeTimer();
-
-    challengeElapsedSeconds = challengeStartTime
-      ? Math.floor((Date.now() - challengeStartTime) / 1000)
-      : challengeElapsedSeconds;
-
-    const answers = challengeQuestions.map((question) => ({
-      question_id: question.id,
-      answer: challengeAnswers[question.id] ?? null
-    }));
-
-    setMessage("challengeMessage", "Submitting your answers securely...");
-
-    const { data, error } = await db.rpc("submit_weekly_challenge", {
-      p_challenge_id: activeChallenge.id,
-      p_answers: answers,
-      p_elapsed_seconds: challengeElapsedSeconds
-    });
-
-    if (error) {
-      challengeSubmitted = false;
-
-      if (button) button.disabled = false;
-
-      return setMessage(
-        "challengeMessage",
-        "Your challenge could not be submitted: " + error.message,
-        true
-      );
-    }
-
-    const result = Array.isArray(data) ? data[0] : data;
-
-    if (!result) {
-      return setMessage(
-        "challengeMessage",
-        "The server did not return a challenge result.",
-        true
-      );
-    }
-
-    setMessage("challengeMessage", "Your challenge has been submitted.");
-    renderChallengeResults(result);
-    loadBadgeCollection();
-    loadLeaderboard();
-  }
-
-  function renderChallengeResults(result) {
-    stopChallengeTimer();
-
-    const area = $("challengeArea");
-    if (!area) return;
-
-    const score = result.score ?? result.percentage ?? "—";
-    const correct = result.correct_count ?? result.correct ?? "—";
-    const total = result.total_questions ?? challengeQuestions.length;
-    const rank = result.rank ?? "Not ranked";
-    const time = result.elapsed_seconds != null
-      ? formatTime(Number(result.elapsed_seconds))
-      : "—";
-
-    const explanations = result.explanations || result.answers || [];
-
-    area.innerHTML = `
-      <div class="challenge-card">
-        <p class="eyebrow">CHALLENGE RESULTS</p>
-        <h3>Your results</h3>
-        <div class="challenge-result-score">${escapeHtml(score)}${typeof score === "number" ? "%" : ""}</div>
-        <div class="stat-grid">
-          <article><strong>${escapeHtml(correct)} / ${escapeHtml(total)}</strong><span>Correct answers</span></article>
-          <article><strong>${escapeHtml(rank)}</strong><span>Your rank</span></article>
-          <article><strong>${escapeHtml(time)}</strong><span>Completion time</span></article>
-        </div>
-        <h4>Answer explanations</h4>
-        <div id="challengeExplanations"></div>
-      </div>
-    `;
-
-    const explanationArea = $("challengeExplanations");
-
-    if (explanationArea) {
-      explanationArea.innerHTML = explanations.length
-        ? explanations.map((item, index) => `
-          <div class="challenge-explanation">
-            <strong>Question ${index + 1}: ${item.is_correct ? "Correct" : "Review this one"}</strong>
-            <p>${escapeHtml(item.explanation || item.feedback || "No explanation was provided.")}</p>
-          </div>
-        `).join("")
-        : "<p>Explanations will appear here when returned by the challenge service.</p>";
-    }
-
-    loadLeaderboard();
-  }
-
-  $("loadChallengeButton")?.addEventListener("click", loadWeeklyChallenge);
-
-  // --------------------------------------------------
-  // LEADERBOARD
-  // --------------------------------------------------
-
-  async function loadLeaderboard() {
-    const list = $("leaderboardList");
-    if (!list) return;
-
-    if (!db) {
-      list.innerHTML = "<li>Connect Supabase to load the leaderboard.</li>";
-      return;
-    }
-
-    const { data, error } = await db.rpc("get_weekly_leaderboard");
-
-    if (error) {
-      list.innerHTML = "<li>Leaderboard service is not configured yet.</li>";
-      if ($("myRank")) $("myRank").textContent = "";
-      return;
-    }
-
-    const rows = Array.isArray(data) ? data : data?.entries || [];
-
-    if (!rows.length) {
-      list.innerHTML = "<li>No scored attempts yet.</li>";
-      if ($("myRank")) $("myRank").textContent = "";
-      return;
-    }
-
-    list.innerHTML = rows.slice(0, 10).map((entry, index) => `
-      <li>
-        <span>${index + 1}. ${escapeHtml(entry.display_name || "Student")}</span>
-        <span class="leaderboard-score">
-          ${escapeHtml(entry.score ?? "—")}% · ${escapeHtml(
-            entry.elapsed_seconds != null
-              ? formatTime(Number(entry.elapsed_seconds))
-              : "—"
-          )}
-        </span>
-      </li>
-    `).join("");
-
-    const ownEntry = rows.find((entry) => entry.student_id === currentUser?.id);
-
-    if ($("myRank")) {
-      $("myRank").textContent = ownEntry
-        ? `Your rank: #${ownEntry.rank || rows.indexOf(ownEntry) + 1}`
-        : currentUser
-          ? "Your rank will appear after you complete a scored challenge."
-          : "Log in to see your own rank.";
+    if ($("loadChallengeButton")) {
+      $("loadChallengeButton").disabled = true;
+      $("loadChallengeButton").textContent = "Coming soon";
     }
   }
 
-  // --------------------------------------------------
-  // BIRTHDAY REWARDS
-  // --------------------------------------------------
-
-  let birthdaySpinInProgress = false;
-
-  $("birthdaySpinButton")?.addEventListener("click", async () => {
-    if (birthdaySpinInProgress) return;
-
-    if (!requireLogin("birthdayMessage", "birthday rewards")) return;
-
-    birthdaySpinInProgress = true;
-
-    const button = $("birthdaySpinButton");
-    if (button) button.disabled = true;
-
-    setMessage("birthdayMessage", "Checking your birthday eligibility...");
-
-    const { data, error } = await db.rpc("claim_birthday_reward");
-
-    birthdaySpinInProgress = false;
-
-    if (error) {
-      if (button) button.disabled = false;
-
-      return setMessage(
-        "birthdayMessage",
-        "The birthday reward service is not configured yet. Your spin has not been completed.",
-        true
-      );
-    }
-
-    const reward = Array.isArray(data) ? data[0] : data;
-
-    if (!reward) {
-      if (button) button.disabled = false;
-      return setMessage(
-        "birthdayMessage",
-        "The reward service did not return an eligibility result.",
-        true
-      );
-    }
-
-    if (reward.eligible === false || reward.already_claimed) {
-      if (button) button.disabled = false;
-
-      return setMessage(
-        "birthdayMessage",
-        reward.message || "You are not currently eligible for another birthday spin."
-      );
-    }
-
-    const wheel = $("birthdayWheel");
-
-    if (wheel) {
-      const rotation = 1800 + Math.floor(Math.random() * 720);
-      wheel.style.transform = `rotate(${rotation}deg)`;
-    }
-
-    setMessage(
-      "birthdayMessage",
-      "Your reward: " + (reward.reward_name || reward.reward || "Reward recorded") +
-      ". " + (reward.message || "")
-    );
-
-    if (button) {
-      button.textContent = "Birthday reward claimed";
-      button.disabled = true;
-    }
-
-    loadBadgeCollection();
+  $("loadChallengeButton")?.addEventListener("click", () => {
+    showChallengeUnavailable();
   });
 
-  // --------------------------------------------------
-  // ADMIN ACCESS
-  // --------------------------------------------------
+  // Do not calculate scores or accept attempts in browser code.
+  // A secure server function must enforce the weekly attempt limit.
 
-  async function checkAdminAccess() {
-    if (!db || !currentUser || !currentProfile) {
-      if ($("adminPanel")) $("adminPanel").hidden = true;
-      return;
+  // ==================================================
+  // 16. LEADERBOARD
+  // ==================================================
+
+  function showLeaderboardUnavailable() {
+    if ($("leaderboardList")) {
+      $("leaderboardList").innerHTML =
+        "<li>The leaderboard will appear after challenge scoring is connected.</li>";
     }
 
-    const isAdmin = currentProfile.role === "admin";
+    if ($("myRank")) {
+      $("myRank").textContent =
+        "Personal rankings are not available yet.";
+    }
+  }
+
+  showLeaderboardUnavailable();
+
+  // ==================================================
+  // 17. BIRTHDAY REWARDS
+  // ==================================================
+
+  function showBirthdayUnavailable() {
+    if ($("birthdayMessage")) {
+      setMessage(
+        "birthdayMessage",
+        "Birthday rewards are not connected yet. Eligibility, annual limits, and reward records need secure database functions."
+      );
+    }
+
+    if ($("birthdaySpinButton")) {
+      $("birthdaySpinButton").disabled = true;
+      $("birthdaySpinButton").textContent = "Coming soon";
+    }
+  }
+
+  showBirthdayUnavailable();
+
+  // ==================================================
+  // 18. ADMIN DASHBOARD
+  // ==================================================
+
+  function protectAdminDashboard() {
+    // The current profiles schema has no role column.
+    // Never reveal admin controls based on a browser-side flag.
+    // Admin authorization must be added to the database and server.
 
     if ($("adminPanel")) {
-      $("adminPanel").hidden = !isAdmin;
-    }
-
-    if (isAdmin) {
-      loadAdminOverview();
+      $("adminPanel").hidden = true;
     }
   }
 
-  async function loadAdminOverview() {
-    if (!db || currentProfile?.role !== "admin") return;
+  protectAdminDashboard();
 
-    // Admin data must be protected by database policies.
-    // These containers are placeholders until the admin RPCs and forms
-    // are deployed with the database schema.
-    const adminMessages = {
-      adminResources: "Resource management requires the protected admin resource tools.",
-      adminChallenges: "Challenge creation and publishing require the protected admin challenge tools.",
-      adminQuestions: "Private question review requires the protected admin question tools.",
-      adminAvailability: "Availability management requires the protected admin scheduling tools.",
-      adminBookings: "Booking management requires the protected admin booking tools.",
-      adminRewards: "Reward settings require the protected admin reward tools."
-    };
+  // ==================================================
+  // 19. AI BIOLOGY TUTOR
+  // ==================================================
 
-    Object.entries(adminMessages).forEach(([id, message]) => {
-      if ($(id)) $(id).textContent = message;
-    });
-  }
-
-  // --------------------------------------------------
-  // OPTIONAL AI TUTOR INTERFACE
-  // --------------------------------------------------
-
-  function addTutorInterface() {
+  function createTutorInterface() {
     if ($("aiTutorSection")) return;
 
     const questionsSection = $("questions");
     if (!questionsSection) return;
 
     const section = document.createElement("section");
+
     section.className = "section";
     section.id = "aiTutorSection";
 
@@ -1197,92 +1207,247 @@ document.addEventListener("DOMContentLoaded", () => {
       <div class="section-heading">
         <p class="eyebrow">CELLFIE STUDY SUPPORT</p>
         <h2>Biology study tutor</h2>
-        <p>Ask a biology question, request an explanation, or practice a concept.</p>
+        <p>Ask a biology question and get help understanding the concept.</p>
       </div>
+
       <div class="panel">
-        <div id="aiTutorConversation" aria-live="polite">
+        <div
+          id="aiTutorConversation"
+          aria-live="polite"
+          aria-label="Tutor conversation"
+        >
           <div class="challenge-explanation">
             <strong>Cellfie tutor</strong>
-            <p>The AI tutor will be available after its secure server connection is configured.</p>
+            <p>
+              Your biology study tutor will be available after
+              its secure AI server connection is configured.
+            </p>
           </div>
         </div>
+
         <form id="aiTutorForm" class="form-stack">
           <label for="aiTutorInput">Your biology question</label>
-          <textarea id="aiTutorInput" rows="3" maxlength="2000" placeholder="Example: Explain how the sodium-potassium pump works." required></textarea>
-          <button class="button primary" type="submit">Ask the tutor</button>
-          <p class="form-message" id="aiTutorMessage" role="status"></p>
+
+          <textarea
+            id="aiTutorInput"
+            rows="3"
+            maxlength="2000"
+            placeholder="Ask a biology question..."
+            required
+          ></textarea>
+
+          <button class="button primary" type="submit">
+            Ask the tutor
+          </button>
+
+          <p
+            class="form-message"
+            id="aiTutorMessage"
+            role="status"
+          ></p>
         </form>
-        <p class="small-note">AI requests must be sent through a protected server function. No AI provider secret belongs in this website's JavaScript.</p>
+
+        <p class="small-note">
+          AI responses require a protected server function.
+          Never put an AI provider secret in this website's JavaScript.
+        </p>
       </div>
     `;
 
     questionsSection.insertAdjacentElement("afterend", section);
 
-    $("aiTutorForm")?.addEventListener("submit", async (event) => {
-      event.preventDefault();
+    $("aiTutorForm")?.addEventListener("submit", sendTutorMessage);
+  }
 
-      if (!db || !currentUser) {
-        return setMessage("aiTutorMessage", "Log in to use the study tutor.", true);
-      }
+  async function loadChatHistory(sessionId) {
+    if (!db || !currentUser || !sessionId) return;
 
-      const prompt = $("aiTutorInput").value.trim();
+    const conversation = $("aiTutorConversation");
+    if (!conversation) return;
 
-      if (!prompt) {
-        return setMessage("aiTutorMessage", "Enter a biology question.", true);
-      }
+    const { data, error } = await db
+      .from("chat_messages")
+      .select("sender,message,created_at")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true });
 
-      setMessage("aiTutorMessage", "Sending your question...");
+    if (error) {
+      showError(error, "Chat history error");
+      return;
+    }
 
-      const { data, error } = await db.functions.invoke("biology-tutor", {
-        body: { message: prompt }
+    conversation.innerHTML = "";
+
+    (data || []).forEach((message) => {
+      appendChatMessage(
+        message.sender === "student" ? "You" : "Cellfie tutor",
+        message.message
+      );
+    });
+  }
+
+  function appendChatMessage(label, message) {
+    const conversation = $("aiTutorConversation");
+    if (!conversation) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "challenge-explanation";
+
+    const heading = document.createElement("strong");
+    heading.textContent = label;
+
+    const paragraph = document.createElement("p");
+    paragraph.textContent = message;
+
+    wrapper.append(heading, paragraph);
+    conversation.appendChild(wrapper);
+  }
+
+  async function createChatSession(firstMessage) {
+    const title = firstMessage.slice(0, 70);
+
+    const { data, error } = await db
+      .from("chat_sessions")
+      .insert({
+        student_id: currentUser.id,
+        title
+      })
+      .select("id")
+      .single();
+
+    if (error) throw error;
+
+    activeChatSession = data.id;
+    return data.id;
+  }
+
+  async function saveChatMessage(sessionId, sender, message) {
+    const { error } = await db
+      .from("chat_messages")
+      .insert({
+        session_id: sessionId,
+        sender,
+        message
       });
 
+    if (error) throw error;
+  }
+
+  async function sendTutorMessage(event) {
+    event.preventDefault();
+
+    if (!requireLogin("aiTutorMessage", "the biology tutor")) return;
+
+    const input = $("aiTutorInput");
+    const prompt = input?.value.trim() || "";
+
+    if (!prompt) {
+      return setMessage(
+        "aiTutorMessage",
+        "Enter a biology question first.",
+        true
+      );
+    }
+
+    const button = $("aiTutorForm").querySelector(
+      'button[type="submit"]'
+    );
+
+    setButtonLoading(button, true, "Thinking...");
+
+    try {
+      if (!activeChatSession) {
+        await createChatSession(prompt);
+      }
+
+      await saveChatMessage(
+        activeChatSession,
+        "student",
+        prompt
+      );
+
+      appendChatMessage("You", prompt);
+
+      const { data, error } = await db.functions.invoke(
+        "biology-tutor",
+        {
+          body: {
+            message: prompt,
+            session_id: activeChatSession
+          }
+        }
+      );
+
       if (error) {
-        return setMessage(
-          "aiTutorMessage",
-          "The AI tutor server function is not configured yet.",
-          true
+        throw new Error(
+          "The secure AI tutor service is not configured yet."
         );
       }
 
-      const conversation = $("aiTutorConversation");
+      const reply = data?.reply;
 
-      const userMessage = document.createElement("div");
-      userMessage.className = "challenge-explanation";
-      const userHeading = document.createElement("strong");
-      userHeading.textContent = "You";
-      const userText = document.createElement("p");
-      userText.textContent = prompt;
-      userMessage.append(userHeading, userText);
+      if (!reply || typeof reply !== "string") {
+        throw new Error(
+          "The AI tutor did not return a valid response."
+        );
+      }
 
-      const tutorMessage = document.createElement("div");
-      tutorMessage.className = "challenge-explanation";
-      const tutorHeading = document.createElement("strong");
-      tutorHeading.textContent = "Cellfie tutor";
-      const tutorText = document.createElement("p");
-      tutorText.textContent = data?.reply || "No response was returned.";
+      await saveChatMessage(
+        activeChatSession,
+        "assistant",
+        reply
+      );
 
-      tutorMessage.append(tutorHeading, tutorText);
-      conversation.append(userMessage, tutorMessage);
+      appendChatMessage("Cellfie tutor", reply);
 
-      $("aiTutorInput").value = "";
-      setMessage("aiTutorMessage", "Response received.");
-    });
+      input.value = "";
+
+      setMessage(
+        "aiTutorMessage",
+        "Response received."
+      );
+    } catch (error) {
+      setMessage(
+        "aiTutorMessage",
+        error.message || "The tutor could not respond.",
+        true
+      );
+    } finally {
+      setButtonLoading(button, false);
+    }
   }
 
-  addTutorInterface();
+  createTutorInterface();
 
-  // --------------------------------------------------
-  // AUTH STATE
-  // --------------------------------------------------
+  // ==================================================
+  // 20. INITIALIZE APPLICATION
+  // ==================================================
 
-  if (db) {
+  if (!db) {
+    showLoggedOut();
+
+    setMessage(
+      "signupMessage",
+      "Supabase is not connected. Student accounts and saved data are unavailable."
+    );
+
+    showChallengeUnavailable();
+    showBirthdayUnavailable();
+    showLeaderboardUnavailable();
+  } else {
+    refreshSession();
+
     db.auth.onAuthStateChange((_event, session) => {
       currentUser = session?.user || null;
-      setTimeout(refreshSession, 0);
+
+      // Delay avoids running database work inside the auth callback.
+      setTimeout(() => {
+        refreshSession();
+      }, 0);
     });
   }
 
-  refreshSession();
-  loadLeaderboard();
+  // Load static page filtering even before Supabase is connected.
+  filterResources();
+
 });
