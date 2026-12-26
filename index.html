@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Cellfie is a free biology learning hub with study resources, weekly challenges, tutoring, and biology support.">
+  <meta name="description" content="Cellfie is a free biology learning hub with study resources, student Q&A, weekly challenges, and biology support.">
   <meta name="theme-color" content="#8065a8">
   <title>Cellfie | Biology Made Easier</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,7 +43,7 @@
       <p>Understand the science, build confidence, and make learning biology a little more fun.</p>
       <div class="hero-actions">
         <a class="button primary" href="#study">Explore study resources</a>
-        <a class="button secondary" href="#challenges">Try a weekly challenge</a>
+        <a class="button secondary" href="#questions">Ask a biology question</a>
       </div>
     </div>
     <div class="hero-art" aria-label="Cellfie biology illustration">
@@ -56,9 +56,21 @@
 
   <!-- FEATURES -->
   <section class="section feature-strip">
-    <article><span>📚</span><h3>Study resources</h3><p>Review biology topics with organized notes and guides.</p></article>
-    <article><span>🧠</span><h3>Practice your skills</h3><p>Use questions and challenges to test your understanding.</p></article>
-    <article><span>🔬</span><h3>Get extra support</h3><p>Ask questions or learn more about tutoring.</p></article>
+    <article>
+      <span>📚</span>
+      <h3>Study resources</h3>
+      <p>Review biology topics with organized notes and guides.</p>
+    </article>
+    <article>
+      <span>🧠</span>
+      <h3>Practice your skills</h3>
+      <p>Use questions and challenges to test your understanding.</p>
+    </article>
+    <article>
+      <span>💬</span>
+      <h3>Get extra support</h3>
+      <p>Submit biology questions and receive personal responses.</p>
+    </article>
   </section>
 
   <!-- STUDY LIBRARY -->
@@ -83,74 +95,102 @@
 
     <div class="resource-grid" id="resourceGrid">
       <article class="resource-card" data-category="cells">
-        <span class="resource-icon">🔬</span><p class="card-kicker">CELL BIOLOGY</p>
-        <h3>Life Is Cellular</h3><p>Review cell theory, cell structures, and the characteristics of living things.</p>
+        <span class="resource-icon">🔬</span>
+        <p class="card-kicker">CELL BIOLOGY</p>
+        <h3>Life Is Cellular</h3>
+        <p>Review cell theory, cell structures, and the characteristics of living things.</p>
         <a class="text-link resource-link" data-resource-id="life-cellular" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="life-cellular" type="button">♡ Save resource</button>
       </article>
+
       <article class="resource-card" data-category="cells">
-        <span class="resource-icon">🫧</span><p class="card-kicker">CELL TRANSPORT</p>
-        <h3>Membrane Transport</h3><p>Study diffusion, osmosis, active transport, and membrane structure.</p>
+        <span class="resource-icon">🫧</span>
+        <p class="card-kicker">CELL TRANSPORT</p>
+        <h3>Membrane Transport</h3>
+        <p>Study diffusion, osmosis, active transport, and membrane structure.</p>
         <a class="text-link resource-link" data-resource-id="membrane-transport" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="membrane-transport" type="button">♡ Save resource</button>
       </article>
+
       <article class="resource-card" data-category="genetics">
-        <span class="resource-icon">🧬</span><p class="card-kicker">GENETICS</p>
-        <h3>DNA &amp; Inheritance</h3><p>Explore DNA, genes, chromosomes, and patterns of inheritance.</p>
+        <span class="resource-icon">🧬</span>
+        <p class="card-kicker">GENETICS</p>
+        <h3>DNA &amp; Inheritance</h3>
+        <p>Explore DNA, genes, chromosomes, and patterns of inheritance.</p>
         <a class="text-link resource-link" data-resource-id="genetics" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="genetics" type="button">♡ Save resource</button>
       </article>
+
       <article class="resource-card" data-category="cells">
-        <span class="resource-icon">☀️</span><p class="card-kicker">ENERGY</p>
-        <h3>Photosynthesis</h3><p>Review how producers capture light energy and build sugars.</p>
+        <span class="resource-icon">☀️</span>
+        <p class="card-kicker">ENERGY</p>
+        <h3>Photosynthesis</h3>
+        <p>Review how producers capture light energy and build sugars.</p>
         <a class="text-link resource-link" data-resource-id="photosynthesis" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="photosynthesis" type="button">♡ Save resource</button>
       </article>
+
       <article class="resource-card" data-category="cells">
-        <span class="resource-icon">⚡</span><p class="card-kicker">ENERGY</p>
-        <h3>Cellular Respiration</h3><p>Study how cells transfer energy from glucose into ATP.</p>
+        <span class="resource-icon">⚡</span>
+        <p class="card-kicker">ENERGY</p>
+        <h3>Cellular Respiration</h3>
+        <p>Study how cells transfer energy from glucose into ATP.</p>
         <a class="text-link resource-link" data-resource-id="respiration" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="respiration" type="button">♡ Save resource</button>
       </article>
+
       <article class="resource-card" data-category="evolution">
-        <span class="resource-icon">🦋</span><p class="card-kicker">EVOLUTION</p>
-        <h3>Evolution</h3><p>Explore natural selection, adaptation, and evidence for evolution.</p>
+        <span class="resource-icon">🦋</span>
+        <p class="card-kicker">EVOLUTION</p>
+        <h3>Evolution</h3>
+        <p>Explore natural selection, adaptation, and evidence for evolution.</p>
         <a class="text-link resource-link" data-resource-id="evolution" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="evolution" type="button">♡ Save resource</button>
       </article>
+
       <article class="resource-card" data-category="ecology">
-        <span class="resource-icon">🌱</span><p class="card-kicker">ECOLOGY</p>
-        <h3>Ecology</h3><p>Review ecosystems, energy flow, populations, and interactions.</p>
+        <span class="resource-icon">🌱</span>
+        <p class="card-kicker">ECOLOGY</p>
+        <h3>Ecology</h3>
+        <p>Review ecosystems, energy flow, populations, and interactions.</p>
         <a class="text-link resource-link" data-resource-id="ecology" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="ecology" type="button">♡ Save resource</button>
       </article>
+
       <article class="resource-card" data-category="other">
-        <span class="resource-icon">🧪</span><p class="card-kicker">SCIENTIFIC SKILLS</p>
-        <h3>Scientific Process</h3><p>Practice experimental design, variables, data, and scientific reasoning.</p>
+        <span class="resource-icon">🧪</span>
+        <p class="card-kicker">SCIENTIFIC SKILLS</p>
+        <h3>Scientific Process</h3>
+        <p>Practice experimental design, variables, data, and scientific reasoning.</p>
         <a class="text-link resource-link" data-resource-id="scientific-process" href="#">Open study guide →</a>
         <button class="text-button save-resource-button" data-resource-id="scientific-process" type="button">♡ Save resource</button>
       </article>
     </div>
+
     <p class="small-note">Study guide links will become active after the Google Docs URLs are added.</p>
   </section>
 
-  <!-- Q&A -->
+  <!-- STUDENT QUESTIONS -->
   <section class="section soft-section" id="questions">
     <div class="section-heading">
-      <p class="eyebrow">ASK A QUESTION</p>
-      <h2>Need help with biology?</h2>
-      <p>Send a question privately. Your submission is visible to you and the site administrator.</p>
+      <p class="eyebrow">STUDENT Q&amp;A</p>
+      <h2>Have a biology question?</h2>
+      <p>Submit your question and receive a personal response from the Cellfie team.</p>
     </div>
+
     <div class="panel">
       <form id="questionForm" class="form-stack">
         <label for="questionTopic">Topic</label>
         <input id="questionTopic" maxlength="100" required placeholder="Example: Cellular respiration">
+
         <label for="questionText">Your question</label>
         <textarea id="questionText" rows="5" maxlength="3000" required placeholder="Explain what you are stuck on..."></textarea>
-        <button class="button primary" type="submit">Submit private question</button>
+
+        <button class="button primary" type="submit">Submit my question</button>
         <p class="form-message" id="questionMessage" role="status"></p>
       </form>
-      <p class="small-note">You must be signed in to submit a question. Questions are not public unless specifically reviewed and published by an administrator.</p>
+
+      <p class="small-note">You must be signed in to submit a question. Your submission is private and visible to you and the site administrator.</p>
     </div>
   </section>
 
@@ -168,20 +208,28 @@
         <form id="signupForm" class="form-stack">
           <label for="signupName">Display name</label>
           <input id="signupName" maxlength="30" autocomplete="nickname" required>
+
           <label for="signupEmail">Email</label>
           <input id="signupEmail" type="email" autocomplete="email" required>
+
           <label for="signupPassword">Password</label>
           <input id="signupPassword" type="password" minlength="8" autocomplete="new-password" required>
+
           <label for="signupBirthday">Birthday (month and day)</label>
           <input id="signupBirthday" type="date" required>
+
           <label for="signupGrade">School grade</label>
           <select id="signupGrade" required>
             <option value="">Choose your grade</option>
-            <option value="8">8th grade</option><option value="9">9th grade</option>
-            <option value="10">10th grade</option><option value="11">11th grade</option>
-            <option value="12">12th grade</option><option value="college">College</option>
+            <option value="8">8th grade</option>
+            <option value="9">9th grade</option>
+            <option value="10">10th grade</option>
+            <option value="11">11th grade</option>
+            <option value="12">12th grade</option>
+            <option value="college">College</option>
             <option value="other">Other</option>
           </select>
+
           <button class="button primary" type="submit">Create account</button>
           <p class="form-message" id="signupMessage" role="status"></p>
         </form>
@@ -192,12 +240,16 @@
         <form id="loginForm" class="form-stack">
           <label for="loginEmail">Email</label>
           <input id="loginEmail" type="email" autocomplete="email" required>
+
           <label for="loginPassword">Password</label>
           <input id="loginPassword" type="password" autocomplete="current-password" required>
+
           <button class="button primary" type="submit">Log in</button>
           <p class="form-message" id="loginMessage" role="status"></p>
         </form>
+
         <button class="text-button" id="showReset" type="button">Forgot your password?</button>
+
         <div id="resetPasswordPanel" class="nested-form" hidden>
           <label for="resetEmail">Account email</label>
           <input id="resetEmail" type="email" placeholder="you@example.com">
@@ -210,9 +262,13 @@
     <!-- STUDENT DASHBOARD -->
     <section class="panel dashboard" id="accountDashboard" hidden>
       <div class="dashboard-top">
-        <div><p class="eyebrow">STUDENT DASHBOARD</p><h3>Welcome, <span id="welcomeName">student</span>!</h3></div>
+        <div>
+          <p class="eyebrow">STUDENT DASHBOARD</p>
+          <h3>Welcome, <span id="welcomeName">student</span>!</h3>
+        </div>
         <button class="button secondary" id="logoutButton" type="button">Log out</button>
       </div>
+
       <div class="dashboard-tabs">
         <button class="active" type="button" data-dashboard-tab="overview">Overview</button>
         <button type="button" data-dashboard-tab="saved">Saved resources</button>
@@ -236,8 +292,14 @@
       </div>
 
       <div data-dashboard-panel="activity" hidden>
-        <div id="questionHistory"><h4>Your questions</h4><p>No questions submitted yet.</p></div>
-        <div id="bookingHistory"><h4>Tutoring bookings</h4><p>No tutoring bookings yet.</p></div>
+        <div id="questionHistory">
+          <h4>Your questions</h4>
+          <p>No questions submitted yet.</p>
+        </div>
+        <div id="bookingHistory">
+          <h4>Tutoring bookings</h4>
+          <p>No tutoring bookings yet.</p>
+        </div>
       </div>
 
       <div data-dashboard-panel="profile" hidden>
@@ -245,13 +307,18 @@
         <form id="profileForm" class="form-stack compact-form">
           <label for="editProfileName">Display name</label>
           <input id="editProfileName" maxlength="30" required>
+
           <label for="editProfileGrade">School grade</label>
           <select id="editProfileGrade">
-            <option value="8">8th grade</option><option value="9">9th grade</option>
-            <option value="10">10th grade</option><option value="11">11th grade</option>
-            <option value="12">12th grade</option><option value="college">College</option>
+            <option value="8">8th grade</option>
+            <option value="9">9th grade</option>
+            <option value="10">10th grade</option>
+            <option value="11">11th grade</option>
+            <option value="12">12th grade</option>
+            <option value="college">College</option>
             <option value="other">Other</option>
           </select>
+
           <p>Email: <span id="profileEmail"></span></p>
           <button class="button primary" type="submit">Save profile</button>
           <p class="form-message" id="profileMessage" role="status"></p>
@@ -269,9 +336,21 @@
     </div>
 
     <div class="price-grid">
-      <article class="price-card"><p>STANDARD SESSION</p><h3>$45 <small>/ 60 min</small></h3><span>One-hour tutoring session</span></article>
-      <article class="price-card featured-price"><p>HAPPY HOUR</p><h3>$35 <small>/ 60 min</small></h3><span>Discounted selected time slots</span></article>
-      <article class="price-card"><p>EXTENDED SESSION</p><h3>$60 <small>/ 90 min</small></h3><span>Extra time for deeper review</span></article>
+      <article class="price-card">
+        <p>STANDARD SESSION</p>
+        <h3>$45 <small>/ 60 min</small></h3>
+        <span>One-hour tutoring session</span>
+      </article>
+      <article class="price-card featured-price">
+        <p>HAPPY HOUR</p>
+        <h3>$35 <small>/ 60 min</small></h3>
+        <span>Discounted selected time slots</span>
+      </article>
+      <article class="price-card">
+        <p>EXTENDED SESSION</p>
+        <h3>$60 <small>/ 90 min</small></h3>
+        <span>Extra time for deeper review</span>
+      </article>
     </div>
 
     <div class="two-column">
@@ -286,32 +365,42 @@
         </ul>
         <p class="notice">Happy Hour pricing applies only to time slots marked as Happy Hour in the availability calendar.</p>
       </div>
+
       <div class="panel">
         <h3>Request a tutoring session</h3>
         <form id="bookingForm" class="form-stack">
           <label for="sessionDate">Date</label>
           <input id="sessionDate" type="date" required>
+
           <label for="sessionLength">Session length</label>
           <select id="sessionLength" required>
             <option value="60">60 minutes</option>
             <option value="90">90 minutes</option>
           </select>
+
           <label for="sessionTime">Available time</label>
           <select id="sessionTime" required>
             <option value="">Choose a date and length first</option>
           </select>
+
           <label for="sessionType">What would you like help with?</label>
           <input id="sessionType" maxlength="150" required placeholder="Example: Genetics">
+
           <label for="sessionGrade">Your grade</label>
           <select id="sessionGrade" required>
             <option value="">Choose your grade</option>
-            <option value="8">8th grade</option><option value="9">9th grade</option>
-            <option value="10">10th grade</option><option value="11">11th grade</option>
-            <option value="12">12th grade</option><option value="college">College</option>
+            <option value="8">8th grade</option>
+            <option value="9">9th grade</option>
+            <option value="10">10th grade</option>
+            <option value="11">11th grade</option>
+            <option value="12">12th grade</option>
+            <option value="college">College</option>
             <option value="other">Other</option>
           </select>
+
           <label for="sessionNotes">Additional notes (optional)</label>
           <textarea id="sessionNotes" rows="3" maxlength="1000"></textarea>
+
           <button class="button primary" type="submit">Request session</button>
           <p class="form-message" id="bookingMessage" role="status"></p>
         </form>
@@ -358,9 +447,21 @@
     <div class="panel challenge-history-panel">
       <h3>How the challenge works</h3>
       <div class="feature-strip">
-        <article><span>1️⃣</span><h3>Take the challenge</h3><p>Answer ten questions in one sitting.</p></article>
-        <article><span>2️⃣</span><h3>Review your results</h3><p>See your score, correct answers, and explanations.</p></article>
-        <article><span>3️⃣</span><h3>Earn recognition</h3><p>Qualify for badges and see your leaderboard position.</p></article>
+        <article>
+          <span>1️⃣</span>
+          <h3>Take the challenge</h3>
+          <p>Answer ten questions in one sitting.</p>
+        </article>
+        <article>
+          <span>2️⃣</span>
+          <h3>Review your results</h3>
+          <p>See your score, correct answers, and explanations.</p>
+        </article>
+        <article>
+          <span>3️⃣</span>
+          <h3>Earn recognition</h3>
+          <p>Qualify for badges and see your leaderboard position.</p>
+        </article>
       </div>
       <p class="small-note">Challenge publication, answer keys, scoring, attempt limits, timing, badges, and rankings must be handled by protected server functions. The page will not invent official scores.</p>
     </div>
@@ -438,6 +539,7 @@
       <h2>Making biology feel more manageable</h2>
       <p>Cellfie is a student-focused biology learning hub designed to make science resources, practice, and extra support easier to access.</p>
     </div>
+
     <div class="contact-card">
       <div>
         <p class="eyebrow">GET IN TOUCH</p>
@@ -453,7 +555,7 @@
     <div class="section-heading">
       <p class="eyebrow">CELLFIE MANAGEMENT</p>
       <h2>Administrator dashboard</h2>
-      <p>Manage the learning library, student support, tutoring, challenges, rewards, and website updates.</p>
+      <p>Manage the learning library, student questions, tutoring, challenges, rewards, and website updates.</p>
     </div>
 
     <div class="admin-welcome panel">
@@ -497,7 +599,7 @@
       <article class="panel admin-card">
         <span class="large-emoji">🏆</span>
         <h3>Weekly challenges</h3>
-        <p>Create challenges, review generated questions, and publish approved challenges.</p>
+        <p>Create challenges, review questions, and publish approved challenges.</p>
         <div id="adminChallenges">
           <label for="adminChallengeTitle">Challenge title</label>
           <input id="adminChallengeTitle" placeholder="Weekly biology challenge" disabled>
@@ -525,7 +627,7 @@
       <article class="panel admin-card">
         <span class="large-emoji">💬</span>
         <h3>Student questions</h3>
-        <p>Review private submissions, write responses, and approve selected public Q&amp;A posts.</p>
+        <p>Review private student submissions and write personal biology explanations.</p>
         <div id="adminQuestions">
           <label for="adminQuestionFilter">Question status</label>
           <select id="adminQuestionFilter" disabled>
@@ -638,15 +740,16 @@
 </main>
 
 <footer class="site-footer">
-  <a class="brand footer-brand" href="#home"><span class="brand-mark">✿</span><span>cellfie</span></a>
+  <a class="brand footer-brand" href="#home">
+    <span class="brand-mark">✿</span>
+    <span>cellfie</span>
+  </a>
   <p>Biology made easier, one concept at a time.</p>
   <p><a href="mailto:dailycellfie@gmail.com">dailycellfie@gmail.com</a></p>
   <small>© <span id="currentYear"></span> Cellfie. All rights reserved.</small>
 </footer>
 
 </body>
-</html>
-
 </html>
 
 
