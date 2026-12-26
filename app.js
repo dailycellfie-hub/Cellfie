@@ -1,4 +1,3 @@
-
 /*
   CELLFIE FRONT END
   Student accounts + secure admin question dashboard.
@@ -357,11 +356,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (error) {
         console.error("Admin verification failed:", error);
+        alert("Admin check error: " + error.message);
         isAdmin = false;
         return false;
       }
 
       isAdmin = data === true;
+
+      // TEMPORARY DIAGNOSTIC POPUP
+      alert("Admin check result: " + data);
 
       console.log("Cellfie admin status:", isAdmin);
 
@@ -369,6 +372,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } catch (error) {
       console.error("Admin verification failed:", error);
+      alert("Admin check error: " + error.message);
       isAdmin = false;
       return false;
     }
