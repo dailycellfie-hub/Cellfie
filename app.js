@@ -7,6 +7,10 @@
   - Never put service-role keys or AI secrets in this file.
   - Admin access, challenge scoring, and birthday rewards
     must be enforced by secure server-side functions.
+
+  AI TUTOR:
+  - Removed completely.
+  - Students submit questions for manual responses.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -1183,4 +1187,5 @@ document.addEventListener("DOMContentLoaded", () => {
   filterResources();
 
 });
+
 
