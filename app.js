@@ -1,6 +1,7 @@
+
 /*
   CELLFIE FRONT END
-  Student accounts + separate secure admin dashboard.
+  Student accounts + separate admin dashboard.
   AI tutor removed. Students receive manual responses.
 */
 
@@ -24,8 +25,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let isAdmin = false;
   let resourcesCache = [];
   let savedResourceIds = new Set();
-  let sessionCheckRunning = false;
+
+  // A single shared promise prevents overlapping session checks.
+  let sessionRefreshPromise = null;
   let authInitialized = false;
+  let authChangeTimer = null;
 
   if (window.supabase) {
     try {
@@ -125,7 +129,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!button) return;
 
     if (loading) {
-      button.dataset.originalText = button.textContent;
+      if (!button.dataset.originalText) {
+        button.dataset.originalText = button.textContent;
+      }
+
       button.textContent = loadingText;
       button.disabled = true;
     } else {
@@ -139,10 +146,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getResourceTitle(card) {
     return card.querySelector("h3")?.textContent?.trim() || "";
-  }
-
-  function isAdminPage() {
-    return window.location.pathname.toLowerCase().endsWith("/admin.html");
   }
 
   // ==================================================
@@ -382,6 +385,7 @@ document.addEventListener("DOMContentLoaded", () => {
       console.log("Cellfie admin status:", isAdmin);
 
       return isAdmin;
+
     } catch (error) {
       console.error("Admin verification failed:", error);
       isAdmin = false;
@@ -393,62 +397,62 @@ document.addEventListener("DOMContentLoaded", () => {
   // 11. SESSION INITIALIZATION
   // ==================================================
 
-  async function refreshSession() {
-    if (!db || sessionCheckRunning) return;
+  function refreshSession() {
+    if (!db) return Promise.resolve();
 
-    sessionCheckRunning = true;
-
-    try {
-      const { data, error } = await db.auth.getSession();
-
-      if (error) throw error;
-
-      currentUser = data?.session?.user || null;
-
-      if (!currentUser) {
-        showLoggedOut();
-        return;
-      }
-
-      await checkAdminStatus();
-
-      // An administrator must use the separate dashboard.
-      if (isAdmin && !isAdminPage()) {
-        window.location.replace(ADMIN_PAGE);
-        return;
-      }
-
-      // Prevent an admin from being shown the student homepage dashboard.
-      if (isAdminPage() && !isAdmin) {
-        window.location.replace("index.html");
-        return;
-      }
-
-      if (isAdminPage()) return;
-
-      const { data: profile, error: profileError } = await db
-        .from("profiles")
-        .select("id,display_name,created_at")
-        .eq("id", currentUser.id)
-        .maybeSingle();
-
-      if (profileError) {
-        console.error("Profile loading error:", profileError);
-      } else {
-        currentProfile = profile || null;
-      }
-
-      showDashboard(currentProfile);
-
-      await loadResources();
-
-    } catch (error) {
-      showError(error, "Session refresh error");
-      showLoggedOut();
-
-    } finally {
-      sessionCheckRunning = false;
+    // Return the existing check instead of starting another one.
+    if (sessionRefreshPromise) {
+      return sessionRefreshPromise;
     }
+
+    sessionRefreshPromise = (async () => {
+      try {
+        const { data, error } = await db.auth.getSession();
+
+        if (error) throw error;
+
+        currentUser = data?.session?.user || null;
+
+        if (!currentUser) {
+          showLoggedOut();
+          return;
+        }
+
+        // Check admin permissions before loading the student dashboard.
+        const administrator = await checkAdminStatus();
+
+        // Only the homepage redirects administrators.
+        // admin.html does not load this file.
+        if (administrator) {
+          window.location.replace(ADMIN_PAGE);
+          return;
+        }
+
+        const { data: profile, error: profileError } = await db
+          .from("profiles")
+          .select("id,display_name,created_at")
+          .eq("id", currentUser.id)
+          .maybeSingle();
+
+        if (profileError) {
+          console.error("Profile loading error:", profileError);
+        } else {
+          currentProfile = profile || null;
+        }
+
+        showDashboard(currentProfile);
+
+        await loadResources();
+
+      } catch (error) {
+        showError(error, "Session refresh error");
+        showLoggedOut();
+      }
+    })();
+
+    return sessionRefreshPromise.finally(() => {
+      sessionRefreshPromise = null;
+    });
   }
 
   // ==================================================
@@ -1170,7 +1174,24 @@ document.addEventListener("DOMContentLoaded", () => {
   showBirthdayUnavailable();
 
   // ==================================================
-  // 25. INITIALIZE APPLICATION
+  // 25. AUTHENTICATION EVENTS
+  // ==================================================
+
+  function scheduleSessionRefresh() {
+    // Cancel an older scheduled refresh.
+    if (authChangeTimer !== null) {
+      clearTimeout(authChangeTimer);
+    }
+
+    // Run after Supabase finishes its authentication callback.
+    authChangeTimer = setTimeout(() => {
+      authChangeTimer = null;
+      refreshSession();
+    }, 0);
+  }
+
+  // ==================================================
+  // 26. INITIALIZE APPLICATION
   // ==================================================
 
   if (!db) {
@@ -1183,29 +1204,32 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
   } else {
-    // Register the authentication listener before checking the session.
-    // Ignore the initial event because refreshSession handles initialization.
+    // Listen for authentication changes.
+    // Never run asynchronous Supabase calls inside this callback.
     db.auth.onAuthStateChange((event, session) => {
       if (!authInitialized) return;
 
       currentUser = session?.user || null;
 
-      // Do not run another session refresh for token refreshes.
       if (event === "TOKEN_REFRESHED") return;
 
-      // Run after the current Supabase callback finishes.
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" ||
-          event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") {
-        Promise.resolve().then(() => refreshSession());
+      if (
+        event === "SIGNED_IN" ||
+        event === "SIGNED_OUT" ||
+        event === "USER_UPDATED" ||
+        event === "PASSWORD_RECOVERY"
+      ) {
+        scheduleSessionRefresh();
       }
     });
 
+    // Perform exactly one initial session check.
     refreshSession().finally(() => {
       authInitialized = true;
     });
   }
 
-  // Initial resource filtering only. No automatic scrolling or navigation.
+  // Initial resource filtering only.
   filterResources();
 
 });
