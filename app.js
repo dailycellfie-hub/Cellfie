@@ -2,34 +2,11 @@
 /*
   CELLFIE FRONT END
 
-  SUPABASE SETUP:
-  1. Add your Supabase project URL.
-  2. Add your Supabase anon/publishable key.
-  3. Run the current Cellfie schema.sql.
-  4. Configure and test Row Level Security.
-
-  SECURITY:
-  - Never place a service-role key here.
-  - Never put AI provider or payment secrets here.
-  - Admin access must be enforced by the database/server.
-  - Challenge scoring and birthday rewards must be server-side.
-
-  CURRENT DATABASE TABLES:
-  profiles
-  resources
-  questions
-  answers
-  saved_resources
-  chat_sessions
-  chat_messages
-  bookings
-
-  FUTURE SERVER FUNCTIONS:
-  biology-tutor
-  get_published_weekly_challenge
-  submit_weekly_challenge
-  get_weekly_leaderboard
-  claim_birthday_reward
+  SUPABASE:
+  - Uses the public publishable key.
+  - Never put service-role keys or AI secrets in this file.
+  - Admin access, challenge scoring, and birthday rewards
+    must be enforced by secure server-side functions.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -40,20 +17,26 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==================================================
 
   const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
-const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
+
+  const SUPABASE_ANON_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
   const hasSupabaseConfig =
     !!window.supabase &&
     SUPABASE_URL.startsWith("https://") &&
-    !SUPABASE_URL.includes("YOUR_") &&
-    !SUPABASE_ANON_KEY.includes("YOUR_");
+    SUPABASE_ANON_KEY.startsWith("sb_publishable_");
 
-  const db = hasSupabaseConfig
-    ? window.supabase.createClient(
+  let db = null;
+
+  if (hasSupabaseConfig) {
+    try {
+      db = window.supabase.createClient(
         SUPABASE_URL,
         SUPABASE_ANON_KEY
-      )
-    : null;
+      );
+    } catch (error) {
+      console.error("Supabase initialization failed:", error);
+    }
+  }
 
   const $ = (id) => document.getElementById(id);
 
@@ -103,7 +86,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
     if (!db) {
       setMessage(
         messageId,
-        "Connect Supabase before using " + actionName + ".",
+        "Supabase is not connected. Please try again later.",
         true
       );
       return false;
@@ -112,7 +95,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
     if (!currentUser) {
       setMessage(
         messageId,
-        "Log in before using " + actionName + ".",
+        "Please log in before using " + actionName + ".",
         true
       );
       return false;
@@ -208,9 +191,6 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
       $("profileEmail").textContent = currentUser?.email || "";
     }
 
-    // The current profiles table only stores display_name.
-    // Do not try to write grade or birthday columns that do not exist.
-
     loadSavedResources();
     loadDashboardActivity();
     loadBadgeCollection();
@@ -295,6 +275,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
 
     document.querySelectorAll(".resource-card").forEach((card) => {
       const title = getResourceTitle(card);
+
       const resource = resourcesCache.find(
         (item) => slugify(item.title) === slugify(title)
       );
@@ -364,8 +345,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
       });
 
       document.querySelectorAll("[data-dashboard-panel]").forEach((panel) => {
-        panel.hidden =
-          panel.dataset.dashboardPanel !== target;
+        panel.hidden = panel.dataset.dashboardPanel !== target;
       });
     });
   });
@@ -417,8 +397,6 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
 
       showDashboard(currentProfile);
 
-      // The current schema has no admin role column.
-      // Therefore, the admin interface stays hidden.
       if ($("adminPanel")) {
         $("adminPanel").hidden = true;
       }
@@ -486,7 +464,6 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
 
       if (data.session) {
         setMessage("signupMessage", "Your account has been created.");
-
         currentUser = data.user;
         await refreshSession();
       } else {
@@ -690,8 +667,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
       );
 
       if ($("savedNotesCount")) {
-        $("savedNotesCount").textContent =
-          savedResourceIds.size;
+        $("savedNotesCount").textContent = savedResourceIds.size;
       }
 
       renderSavedResources(data || []);
@@ -933,7 +909,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
         id,
         session_date,
         session_time,
-        duration,
+        duration_minutes,
         topic,
         status,
         created_at
@@ -964,7 +940,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
             · ${escapeHtml(formatTime(booking.session_time))}
           </p>
           <p>
-            ${escapeHtml(booking.duration)} minutes
+            ${escapeHtml(booking.duration_minutes)} minutes
             · Status: ${escapeHtml(booking.status)}
           </p>
         </article>
@@ -1003,6 +979,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
     if (!dateInput) return;
 
     const now = new Date();
+
     const localDate = new Date(
       now.getTime() - now.getTimezoneOffset() * 60000
     ).toISOString().slice(0, 10);
@@ -1011,9 +988,6 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
   }
 
   setMinimumBookingDate();
-
-  // The current schema does not contain availability_slots.
-  // This is a booking request form, not a live availability calendar.
 
   $("sessionDate")?.addEventListener("change", () => {
     setMessage(
@@ -1036,7 +1010,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
 
     const sessionDate = $("sessionDate")?.value || "";
     const sessionTime = $("sessionTime")?.value || "";
-    const duration = Number($("sessionLength")?.value);
+    const durationMinutes = Number($("sessionLength")?.value);
     const topic = $("sessionType")?.value.trim() || "";
 
     if (!sessionDate || !sessionTime || !topic) {
@@ -1047,7 +1021,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
       );
     }
 
-    if (![30, 60, 90].includes(duration)) {
+    if (![60, 90].includes(durationMinutes)) {
       return setMessage(
         "bookingMessage",
         "Choose a valid session length.",
@@ -1080,7 +1054,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
           student_id: currentUser.id,
           session_date: sessionDate,
           session_time: sessionTime,
-          duration,
+          duration_minutes: durationMinutes,
           topic
         });
 
@@ -1131,9 +1105,6 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
     showChallengeUnavailable();
   });
 
-  // Do not calculate scores or accept attempts in browser code.
-  // A secure server function must enforce the weekly attempt limit.
-
   // ==================================================
   // 16. LEADERBOARD
   // ==================================================
@@ -1177,10 +1148,6 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
   // ==================================================
 
   function protectAdminDashboard() {
-    // The current profiles schema has no role column.
-    // Never reveal admin controls based on a browser-side flag.
-    // Admin authorization must be added to the database and server.
-
     if ($("adminPanel")) {
       $("adminPanel").hidden = true;
     }
@@ -1219,8 +1186,8 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
           <div class="challenge-explanation">
             <strong>Cellfie tutor</strong>
             <p>
-              Your biology study tutor will be available after
-              its secure AI server connection is configured.
+              Welcome to your biology study tutor!
+              Ask a question about biology to get started.
             </p>
           </div>
         </div>
@@ -1248,8 +1215,8 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
         </form>
 
         <p class="small-note">
-          AI responses require a protected server function.
-          Never put an AI provider secret in this website's JavaScript.
+          Cellfie's AI tutor provides educational support.
+          Never share passwords or private personal information.
         </p>
       </div>
     `;
@@ -1379,14 +1346,16 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
       );
 
       if (error) {
+        console.error("Biology tutor function error:", error);
         throw new Error(
-          "The secure AI tutor service is not configured yet."
+          "The AI tutor service could not respond. Check that the biology-tutor function is deployed."
         );
       }
 
       const reply = data?.reply;
 
       if (!reply || typeof reply !== "string") {
+        console.error("Unexpected tutor response:", data);
         throw new Error(
           "The AI tutor did not return a valid response."
         );
@@ -1407,6 +1376,8 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
         "Response received."
       );
     } catch (error) {
+      console.error("AI tutor error:", error);
+
       setMessage(
         "aiTutorMessage",
         error.message || "The tutor could not respond.",
@@ -1428,7 +1399,7 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
 
     setMessage(
       "signupMessage",
-      "Supabase is not connected. Student accounts and saved data are unavailable."
+      "Supabase could not connect. Check the project URL and publishable key."
     );
 
     showChallengeUnavailable();
@@ -1440,14 +1411,12 @@ const SUPABASE_ANON_KEY = sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6;
     db.auth.onAuthStateChange((_event, session) => {
       currentUser = session?.user || null;
 
-      // Delay avoids running database work inside the auth callback.
       setTimeout(() => {
         refreshSession();
       }, 0);
     });
   }
 
-  // Load static page filtering even before Supabase is connected.
   filterResources();
 
 });
