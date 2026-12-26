@@ -2,15 +2,16 @@
 /*
   CELLFIE FRONT END
 
-  SUPABASE:
-  - Uses the public publishable key.
-  - Never put service-role keys or AI secrets in this file.
-  - Admin access, challenge scoring, and birthday rewards
-    must be enforced by secure server-side functions.
+  - Supabase authentication
+  - Student dashboard
+  - Study resources and saved resources
+  - Private biology questions
+  - Tutoring booking requests
+  - Student question history
 
-  AI TUTOR:
-  - Removed completely.
-  - Students submit questions for manual responses.
+  AI tutor has been removed.
+  Admin controls remain protected until secure
+  server-side admin permissions are configured.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -20,27 +21,16 @@ document.addEventListener("DOMContentLoaded", () => {
   // 1. CONFIGURATION
   // ==================================================
 
-  const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
+  const SUPABASE_URL =
+    "https://dsiqvnxktwjvjedrcovn.supabase.co";
 
-  const SUPABASE_ANON_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
+  const SUPABASE_ANON_KEY =
+    "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
-  const hasSupabaseConfig =
-    !!window.supabase &&
-    SUPABASE_URL.startsWith("https://") &&
-    SUPABASE_ANON_KEY.startsWith("sb_publishable_");
-
-  let db = null;
-
-  if (hasSupabaseConfig) {
-    try {
-      db = window.supabase.createClient(
-        SUPABASE_URL,
-        SUPABASE_ANON_KEY
-      );
-    } catch (error) {
-      console.error("Supabase initialization failed:", error);
-    }
-  }
+  const db = window.supabase?.createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+  ) || null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -49,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let resourcesCache = [];
   let savedResourceIds = new Set();
   let authRefreshRunning = false;
+  let authInitialized = false;
 
   // ==================================================
   // 2. GENERAL HELPERS
@@ -87,11 +78,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function requireLogin(messageId, actionName) {
     if (!db) {
-      setMessage(
-        messageId,
-        "Supabase is not connected. Please try again later.",
-        true
-      );
+      setMessage(messageId, "Supabase is not connected.", true);
       return false;
     }
 
@@ -125,7 +112,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!value) return "Time unavailable";
 
     const parts = String(value).split(":");
-
     if (parts.length < 2) return String(value);
 
     const date = new Date();
@@ -156,29 +142,62 @@ document.addEventListener("DOMContentLoaded", () => {
     return card.querySelector("h3")?.textContent?.trim() || "";
   }
 
-  function showLoggedOut() {
-    if ($("accountForms")) $("accountForms").hidden = false;
-    if ($("accountDashboard")) $("accountDashboard").hidden = true;
-    if ($("welcomeName")) $("welcomeName").textContent = "student";
-    if ($("profileEmail")) $("profileEmail").textContent = "";
+  // ==================================================
+  // 3. ACCOUNT SCREEN DISPLAY
+  // ==================================================
 
-    if ($("adminPanel")) $("adminPanel").hidden = true;
+  function showLoggedOut() {
+    const forms = $("accountForms");
+    const dashboard = $("accountDashboard");
+
+    if (forms) {
+      forms.hidden = false;
+      forms.style.display = "";
+    }
+
+    if (dashboard) {
+      dashboard.hidden = true;
+      dashboard.style.display = "none";
+    }
+
+    if ($("welcomeName")) {
+      $("welcomeName").textContent = "student";
+    }
+
+    if ($("profileEmail")) {
+      $("profileEmail").textContent = "";
+    }
+
+    if ($("adminPanel")) {
+      $("adminPanel").hidden = true;
+    }
 
     savedResourceIds.clear();
-
     updateSaveButtons();
+
     showChallengeUnavailable();
     showBirthdayUnavailable();
     showLeaderboardUnavailable();
   }
 
   function showDashboard(profile) {
-    if ($("accountForms")) $("accountForms").hidden = true;
-    if ($("accountDashboard")) $("accountDashboard").hidden = false;
+    const forms = $("accountForms");
+    const dashboard = $("accountDashboard");
+
+    if (forms) {
+      forms.hidden = true;
+      forms.style.display = "none";
+    }
+
+    if (dashboard) {
+      dashboard.hidden = false;
+      dashboard.style.display = "block";
+    }
 
     const displayName =
       profile?.display_name ||
       currentUser?.user_metadata?.display_name ||
+      currentUser?.email?.split("@")[0] ||
       "student";
 
     if ($("welcomeName")) {
@@ -193,22 +212,22 @@ document.addEventListener("DOMContentLoaded", () => {
       $("profileEmail").textContent = currentUser?.email || "";
     }
 
+    if ($("adminPanel")) {
+      $("adminPanel").hidden = true;
+    }
+
     loadSavedResources();
     loadDashboardActivity();
     loadBadgeCollection();
   }
 
   // ==================================================
-  // 3. FOOTER YEAR
+  // 4. FOOTER AND NAVIGATION
   // ==================================================
 
   if ($("currentYear")) {
     $("currentYear").textContent = new Date().getFullYear();
   }
-
-  // ==================================================
-  // 4. MOBILE NAVIGATION
-  // ==================================================
 
   $("menuToggle")?.addEventListener("click", () => {
     const navigation = $("mainNav");
@@ -230,7 +249,25 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 5. RESOURCE SEARCH AND FILTERING
+  // 5. DASHBOARD TABS
+  // ==================================================
+
+  document.querySelectorAll("[data-dashboard-tab]").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const target = tab.dataset.dashboardTab;
+
+      document.querySelectorAll("[data-dashboard-tab]").forEach((item) => {
+        item.classList.toggle("active", item === tab);
+      });
+
+      document.querySelectorAll("[data-dashboard-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.dashboardPanel !== target;
+      });
+    });
+  });
+
+  // ==================================================
+  // 6. RESOURCE SEARCH
   // ==================================================
 
   function filterResources() {
@@ -256,7 +293,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("categoryFilter")?.addEventListener("change", filterResources);
 
   // ==================================================
-  // 6. LOAD PUBLISHED RESOURCES
+  // 7. LOAD RESOURCES
   // ==================================================
 
   async function loadResources() {
@@ -286,9 +323,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       card.dataset.databaseResourceId = resource.id;
 
-      const description = card.querySelector(
-        ".resource-description"
-      );
+      const description = card.querySelector(".resource-description");
 
       if (description && resource.description) {
         description.textContent = resource.description;
@@ -303,9 +338,7 @@ document.addEventListener("DOMContentLoaded", () => {
         link.removeAttribute("aria-disabled");
       }
 
-      const saveButton = card.querySelector(
-        ".save-resource-button"
-      );
+      const saveButton = card.querySelector(".save-resource-button");
 
       if (saveButton) {
         saveButton.dataset.resourceId = resource.id;
@@ -316,61 +349,23 @@ document.addEventListener("DOMContentLoaded", () => {
     updateSaveButtons();
   }
 
-  // ==================================================
-  // 7. GOOGLE DOCS LINK VALIDATION
-  // ==================================================
-
   document.querySelectorAll(".resource-link").forEach((link) => {
     link.addEventListener("click", (event) => {
       const url = link.getAttribute("href");
 
       if (!url || url === "#") {
         event.preventDefault();
-
-        alert(
-          "This study resource does not have a document link yet."
-        );
+        alert("This study resource does not have a document link yet.");
       }
     });
   });
 
   // ==================================================
-  // 8. DASHBOARD TABS
-  // ==================================================
-
-  document.querySelectorAll("[data-dashboard-tab]").forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const target = tab.dataset.dashboardTab;
-
-      document.querySelectorAll("[data-dashboard-tab]").forEach((item) => {
-        item.classList.toggle("active", item === tab);
-      });
-
-      document.querySelectorAll("[data-dashboard-panel]").forEach((panel) => {
-        panel.hidden = panel.dataset.dashboardPanel !== target;
-      });
-    });
-  });
-
-  // ==================================================
-  // 9. AUTHENTICATION AND STUDENT ACCOUNTS
+  // 8. AUTHENTICATION AND SESSION
   // ==================================================
 
   async function refreshSession() {
-    if (!db) {
-      currentUser = null;
-      currentProfile = null;
-      showLoggedOut();
-
-      setMessage(
-        "signupMessage",
-        "Connect Supabase to enable student accounts."
-      );
-
-      return;
-    }
-
-    if (authRefreshRunning) return;
+    if (!db || authRefreshRunning) return;
 
     authRefreshRunning = true;
 
@@ -387,32 +382,62 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      const { data: profile, error: profileError } = await db
-        .from("profiles")
-        .select("id,display_name,created_at")
-        .eq("id", currentUser.id)
-        .maybeSingle();
+      /*
+        IMPORTANT:
+        Profile loading is optional for login.
+        A profile permission error must not log out
+        a user whose Supabase authentication succeeded.
+      */
 
-      if (profileError) throw profileError;
+      currentProfile = {
+        display_name:
+          currentUser.user_metadata?.display_name ||
+          currentUser.email?.split("@")[0] ||
+          "student"
+      };
 
-      currentProfile = profile || null;
+      try {
+        const { data: profile, error: profileError } = await db
+          .from("profiles")
+          .select("id,display_name,created_at")
+          .eq("id", currentUser.id)
+          .maybeSingle();
 
-      showDashboard(currentProfile);
-
-      if ($("adminPanel")) {
-        $("adminPanel").hidden = true;
+        if (profileError) {
+          showError(profileError, "Profile loading error");
+        } else if (profile) {
+          currentProfile = profile;
+        }
+      } catch (profileError) {
+        showError(profileError, "Profile loading error");
       }
 
+      // Always show the dashboard after successful authentication.
+      showDashboard(currentProfile);
+
       await loadResources();
+
     } catch (error) {
       showError(error, "Session refresh error");
+
+      setMessage(
+        "loginMessage",
+        "Your session could not be loaded. Please refresh and try again.",
+        true
+      );
+
+      currentUser = null;
+      currentProfile = null;
       showLoggedOut();
+
     } finally {
       authRefreshRunning = false;
     }
   }
 
-  // SIGN UP
+  // ==================================================
+  // 9. SIGN UP
+  // ==================================================
 
   $("signupForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -420,7 +445,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!db) {
       return setMessage(
         "signupMessage",
-        "Supabase is not connected. Add your project URL and public key.",
+        "Supabase is not connected.",
         true
       );
     }
@@ -465,15 +490,20 @@ document.addEventListener("DOMContentLoaded", () => {
       if (error) throw error;
 
       if (data.session) {
-        setMessage("signupMessage", "Your account has been created.");
         currentUser = data.user;
         await refreshSession();
+
+        setMessage(
+          "signupMessage",
+          "Your account has been created successfully."
+        );
       } else {
         setMessage(
           "signupMessage",
           "Account created. Check your email to confirm your account before logging in."
         );
       }
+
     } catch (error) {
       setMessage(
         "signupMessage",
@@ -485,7 +515,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // LOGIN
+  // ==================================================
+  // 10. LOGIN
+  // ==================================================
 
   $("loginForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -505,15 +537,28 @@ document.addEventListener("DOMContentLoaded", () => {
     setButtonLoading(button, true, "Logging in...");
 
     try {
-      const { error } = await db.auth.signInWithPassword({
+      const { data, error } = await db.auth.signInWithPassword({
         email: $("loginEmail")?.value.trim() || "",
         password: $("loginPassword")?.value || ""
       });
 
       if (error) throw error;
 
-      setMessage("loginMessage", "Login successful.");
+      currentUser = data.user;
+
+      setMessage("loginMessage", "Login successful. Loading your dashboard...");
+
       await refreshSession();
+
+      if (currentUser && $("accountDashboard")) {
+        setMessage("loginMessage", "Your dashboard is ready.");
+
+        $("accountDashboard").scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+      }
+
     } catch (error) {
       setMessage(
         "loginMessage",
@@ -525,7 +570,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // PASSWORD RESET
+  // ==================================================
+  // 11. PASSWORD RESET
+  // ==================================================
 
   $("showReset")?.addEventListener("click", () => {
     const panel = $("resetPasswordPanel");
@@ -536,31 +583,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("sendResetButton")?.addEventListener("click", async () => {
     if (!db) {
-      return setMessage(
-        "resetMessage",
-        "Supabase is not connected.",
-        true
-      );
+      return setMessage("resetMessage", "Supabase is not connected.", true);
     }
 
     const email = $("resetEmail")?.value.trim() || "";
 
     if (!email) {
-      return setMessage(
-        "resetMessage",
-        "Enter your account email.",
-        true
-      );
+      return setMessage("resetMessage", "Enter your account email.", true);
     }
 
     try {
-      const { error } = await db.auth.resetPasswordForEmail(
-        email,
-        {
-          redirectTo:
-            window.location.origin + window.location.pathname
-        }
-      );
+      const { error } = await db.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname
+      });
 
       if (error) throw error;
 
@@ -568,6 +603,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "resetMessage",
         "If that email belongs to an account, a password reset link has been sent."
       );
+
     } catch (error) {
       setMessage(
         "resetMessage",
@@ -577,7 +613,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // LOGOUT
+  // ==================================================
+  // 12. LOGOUT
+  // ==================================================
 
   $("logoutButton")?.addEventListener("click", async () => {
     if (!db) return;
@@ -591,12 +629,20 @@ document.addEventListener("DOMContentLoaded", () => {
       currentProfile = null;
 
       showLoggedOut();
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth"
+      });
+
     } catch (error) {
       alert(error.message || "Could not log out.");
     }
   });
 
-  // PROFILE UPDATE
+  // ==================================================
+  // 13. PROFILE UPDATE
+  // ==================================================
 
   $("profileForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -638,6 +684,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       setMessage("profileMessage", "Your profile has been updated.");
+
     } catch (error) {
       setMessage(
         "profileMessage",
@@ -650,7 +697,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 10. SAVED RESOURCES
+  // 14. SAVED RESOURCES
   // ==================================================
 
   async function loadSavedResources() {
@@ -674,6 +721,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderSavedResources(data || []);
       updateSaveButtons();
+
     } catch (error) {
       showError(error, "Saved resource loading error");
 
@@ -698,11 +746,9 @@ document.addEventListener("DOMContentLoaded", () => {
         (item) => item.id === row.resource_id
       );
 
-      const title = resource?.title || "Saved study resource";
-
       return `
         <div class="saved-item">
-          <span>${escapeHtml(title)}</span>
+          <span>${escapeHtml(resource?.title || "Saved study resource")}</span>
           <button
             class="text-button unsave-resource"
             type="button"
@@ -728,9 +774,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const isSaved = savedResourceIds.has(resourceId);
 
       button.disabled = !currentUser || !db;
-      button.textContent = isSaved
-        ? "♥ Saved"
-        : "♡ Save resource";
+      button.textContent = isSaved ? "♥ Saved" : "♡ Save resource";
     });
   }
 
@@ -751,6 +795,7 @@ document.addEventListener("DOMContentLoaded", () => {
           .eq("resource_id", resourceId);
 
         if (error) throw error;
+
       } else {
         const { error } = await db
           .from("saved_resources")
@@ -763,6 +808,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       await loadSavedResources();
+
     } catch (error) {
       alert(error.message || "Could not update saved resources.");
     }
@@ -784,7 +830,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 11. PRIVATE QUESTIONS AND ANSWERS
+  // 15. PRIVATE QUESTIONS
   // ==================================================
 
   $("questionForm")?.addEventListener("submit", async (event) => {
@@ -828,6 +874,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       await loadDashboardActivity();
+
     } catch (error) {
       setMessage(
         "questionMessage",
@@ -882,7 +929,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <p>${escapeHtml(item.question)}</p>
           <p class="small-note">
             Status: ${escapeHtml(item.status)}
-            · ${escapeHtml(formatDate(item.created_at.slice(0, 10)))}
+            · ${escapeHtml(formatDate(item.created_at?.slice(0, 10)))}
           </p>
           ${(item.answers || []).map((answer) => `
             <div class="notice">
@@ -896,7 +943,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 12. BOOKINGS AND STUDENT ACTIVITY
+  // 16. BOOKINGS
   // ==================================================
 
   async function loadBookingHistory() {
@@ -958,7 +1005,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 13. BADGES
+  // 17. BADGES
   // ==================================================
 
   async function loadBadgeCollection() {
@@ -973,7 +1020,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 14. TUTORING BOOKING REQUESTS
+  // 18. TUTORING REQUEST FORM
   // ==================================================
 
   function setMinimumBookingDate() {
@@ -982,11 +1029,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const now = new Date();
 
-    const localDate = new Date(
+    dateInput.min = new Date(
       now.getTime() - now.getTimezoneOffset() * 60000
     ).toISOString().slice(0, 10);
-
-    dateInput.min = localDate;
   }
 
   setMinimumBookingDate();
@@ -1070,6 +1115,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       await loadBookingHistory();
+
     } catch (error) {
       setMessage(
         "bookingMessage",
@@ -1082,7 +1128,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 15. WEEKLY CHALLENGES
+  // 19. UNFINISHED FEATURES
   // ==================================================
 
   function showChallengeUnavailable() {
@@ -1090,26 +1136,16 @@ document.addEventListener("DOMContentLoaded", () => {
       $("challengeArea").innerHTML = "";
     }
 
-    if ($("challengeMessage")) {
-      setMessage(
-        "challengeMessage",
-        "Weekly challenges are not connected yet. The challenge database tables and secure scoring functions still need to be created."
-      );
-    }
+    setMessage(
+      "challengeMessage",
+      "Weekly challenges are not connected yet."
+    );
 
     if ($("loadChallengeButton")) {
       $("loadChallengeButton").disabled = true;
       $("loadChallengeButton").textContent = "Coming soon";
     }
   }
-
-  $("loadChallengeButton")?.addEventListener("click", () => {
-    showChallengeUnavailable();
-  });
-
-  // ==================================================
-  // 16. LEADERBOARD
-  // ==================================================
 
   function showLeaderboardUnavailable() {
     if ($("leaderboardList")) {
@@ -1123,19 +1159,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  showLeaderboardUnavailable();
-
-  // ==================================================
-  // 17. BIRTHDAY REWARDS
-  // ==================================================
-
   function showBirthdayUnavailable() {
-    if ($("birthdayMessage")) {
-      setMessage(
-        "birthdayMessage",
-        "Birthday rewards are not connected yet. Eligibility, annual limits, and reward records need secure database functions."
-      );
-    }
+    setMessage(
+      "birthdayMessage",
+      "Birthday rewards are not connected yet."
+    );
 
     if ($("birthdaySpinButton")) {
       $("birthdaySpinButton").disabled = true;
@@ -1143,11 +1171,21 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  showBirthdayUnavailable();
+  $("loadChallengeButton")?.addEventListener("click", () => {
+    showChallengeUnavailable();
+  });
 
   // ==================================================
-  // 18. ADMIN DASHBOARD
+  // 20. ADMIN PANEL
   // ==================================================
+
+  /*
+    The admin panel stays hidden until secure admin
+    authorization is implemented on the server.
+
+    A successful student login does not automatically
+    grant administrative privileges.
+  */
 
   function protectAdminDashboard() {
     if ($("adminPanel")) {
@@ -1158,7 +1196,7 @@ document.addEventListener("DOMContentLoaded", () => {
   protectAdminDashboard();
 
   // ==================================================
-  // 19. INITIALIZE APPLICATION
+  // 21. INITIALIZE
   // ==================================================
 
   if (!db) {
@@ -1166,20 +1204,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
     setMessage(
       "signupMessage",
-      "Supabase could not connect. Check the project URL and publishable key."
+      "Supabase could not connect. Check the project URL and publishable key.",
+      true
     );
 
     showChallengeUnavailable();
     showBirthdayUnavailable();
     showLeaderboardUnavailable();
+
   } else {
+    showLoggedOut();
+
+    // Restore an existing login when the page opens.
     refreshSession();
 
+    // React to login, logout, and token refresh events.
     db.auth.onAuthStateChange((_event, session) => {
       currentUser = session?.user || null;
 
+      // Run outside the authentication callback to avoid
+      // blocking Supabase's internal auth processing.
       setTimeout(() => {
-        refreshSession();
+        if (authInitialized) {
+          refreshSession();
+        } else {
+          authInitialized = true;
+          refreshSession();
+        }
       }, 0);
     });
   }
@@ -1187,5 +1238,3 @@ document.addEventListener("DOMContentLoaded", () => {
   filterResources();
 
 });
-
-
