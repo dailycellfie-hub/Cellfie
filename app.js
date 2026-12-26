@@ -15,13 +15,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
-  let db = null;
+  const ADMIN_PAGE = "Admin.html";
 
-  if (
-    window.supabase &&
-    SUPABASE_URL.startsWith("https://") &&
-    SUPABASE_ANON_KEY.startsWith("sb_publishable_")
-  ) {
+  const $ = (id) => document.getElementById(id);
+
+  let db = null;
+  let currentUser = null;
+  let currentProfile = null;
+  let isAdmin = false;
+  let resourcesCache = [];
+  let savedResourceIds = new Set();
+  let sessionCheckRunning = false;
+  let authInitialized = false;
+
+  if (window.supabase) {
     try {
       db = window.supabase.createClient(
         SUPABASE_URL,
@@ -31,14 +38,6 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error("Supabase initialization failed:", error);
     }
   }
-
-  const $ = (id) => document.getElementById(id);
-
-  let currentUser = null;
-  let currentProfile = null;
-  let isAdmin = false;
-  let resourcesCache = [];
-  let savedResourceIds = new Set();
 
   // ==================================================
   // 2. GENERAL HELPERS
@@ -53,7 +52,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
@@ -111,6 +110,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!value) return "Time unavailable";
 
     const parts = String(value).split(":");
+
     if (parts.length < 2) return String(value);
 
     const date = new Date();
@@ -132,6 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       button.textContent =
         button.dataset.originalText || button.textContent;
+
       button.disabled = false;
       delete button.dataset.originalText;
     }
@@ -139,6 +140,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getResourceTitle(card) {
     return card.querySelector("h3")?.textContent?.trim() || "";
+  }
+
+  function isAdminPage() {
+    return window.location.pathname.toLowerCase().endsWith("/admin.html");
   }
 
   // ==================================================
@@ -150,11 +155,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!accountLink) return;
 
-    if (displayName && currentUser) {
-      accountLink.textContent = `Hi, ${displayName}`;
-    } else {
-      accountLink.textContent = "My account";
-    }
+    accountLink.textContent =
+      displayName && currentUser
+        ? `Hi, ${displayName}`
+        : "My account";
 
     accountLink.href = "#accounts";
   }
@@ -171,11 +175,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if ($("welcomeName")) $("welcomeName").textContent = "student";
     if ($("profileEmail")) $("profileEmail").textContent = "";
 
-    updateAccountLink(null);
-
     savedResourceIds.clear();
 
+    updateAccountLink(null);
     updateSaveButtons();
+
     showChallengeUnavailable();
     showBirthdayUnavailable();
     showLeaderboardUnavailable();
@@ -237,7 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   });
 
-  document.querySelectorAll("#mainNav a").forEach((link) => {
+  document.querySelectorAll("#mainNav a").forEach(link => {
     link.addEventListener("click", () => {
       $("mainNav")?.classList.remove("open");
       $("menuToggle")?.setAttribute("aria-expanded", "false");
@@ -255,7 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const selectedCategory =
       $("categoryFilter")?.value || "all";
 
-    document.querySelectorAll(".resource-card").forEach((card) => {
+    document.querySelectorAll(".resource-card").forEach(card => {
       const matchesText =
         card.textContent.toLowerCase().includes(searchTerm);
 
@@ -290,11 +294,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     resourcesCache = data || [];
 
-    document.querySelectorAll(".resource-card").forEach((card) => {
+    document.querySelectorAll(".resource-card").forEach(card => {
       const title = getResourceTitle(card);
 
       const resource = resourcesCache.find(
-        (item) => slugify(item.title) === slugify(title)
+        item => slugify(item.title) === slugify(title)
       );
 
       if (!resource) return;
@@ -313,7 +317,6 @@ document.addEventListener("DOMContentLoaded", () => {
         link.href = resource.document_url;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
-        link.removeAttribute("aria-disabled");
       }
 
       const saveButton = card.querySelector(".save-resource-button");
@@ -328,11 +331,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 8. GOOGLE DOCS LINK VALIDATION
+  // 8. RESOURCE LINK VALIDATION
   // ==================================================
 
-  document.querySelectorAll(".resource-link").forEach((link) => {
-    link.addEventListener("click", (event) => {
+  document.querySelectorAll(".resource-link").forEach(link => {
+    link.addEventListener("click", event => {
       const url = link.getAttribute("href");
 
       if (!url || url === "#") {
@@ -346,22 +349,22 @@ document.addEventListener("DOMContentLoaded", () => {
   // 9. DASHBOARD TABS
   // ==================================================
 
-  document.querySelectorAll("[data-dashboard-tab]").forEach((tab) => {
+  document.querySelectorAll("[data-dashboard-tab]").forEach(tab => {
     tab.addEventListener("click", () => {
       const target = tab.dataset.dashboardTab;
 
-      document.querySelectorAll("[data-dashboard-tab]").forEach((item) => {
+      document.querySelectorAll("[data-dashboard-tab]").forEach(item => {
         item.classList.toggle("active", item === tab);
       });
 
-      document.querySelectorAll("[data-dashboard-panel]").forEach((panel) => {
+      document.querySelectorAll("[data-dashboard-panel]").forEach(panel => {
         panel.hidden = panel.dataset.dashboardPanel !== target;
       });
     });
   });
 
   // ==================================================
-  // 10. SECURE ADMIN CHECK AND AUTHENTICATION
+  // 10. ADMIN VERIFICATION
   // ==================================================
 
   async function checkAdminStatus() {
@@ -373,18 +376,13 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const { data, error } = await db.rpc("is_cellfie_admin");
 
-      if (error) {
-        console.error("Admin verification failed:", error);
-        isAdmin = false;
-        return false;
-      }
+      if (error) throw error;
 
       isAdmin = data === true;
 
       console.log("Cellfie admin status:", isAdmin);
 
       return isAdmin;
-
     } catch (error) {
       console.error("Admin verification failed:", error);
       isAdmin = false;
@@ -392,19 +390,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // ==================================================
+  // 11. SESSION INITIALIZATION
+  // ==================================================
+
   async function refreshSession() {
-    if (!db) {
-      showLoggedOut();
-      setMessage(
-        "signupMessage",
-        "Connect Supabase to enable student accounts.",
-        true
-      );
-      return;
-    }
+    if (!db || sessionCheckRunning) return;
+
+    sessionCheckRunning = true;
 
     try {
       const { data, error } = await db.auth.getSession();
+
       if (error) throw error;
 
       currentUser = data?.session?.user || null;
@@ -414,20 +411,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      // Verify the user's admin role with Supabase.
       await checkAdminStatus();
 
-      // Admins use the separate admin dashboard.
-      if (isAdmin) {
-        const currentPage = window.location.pathname.toLowerCase();
-
-        if (!currentPage.endsWith("/admin.html")) {
-          window.location.replace("admin.html");
-          return;
-        }
+      // An administrator must use the separate dashboard.
+      if (isAdmin && !isAdminPage()) {
+        window.location.replace(ADMIN_PAGE);
+        return;
       }
 
-      currentProfile = null;
+      // Prevent an admin from being shown the student homepage dashboard.
+      if (isAdminPage() && !isAdmin) {
+        window.location.replace("index.html");
+        return;
+      }
+
+      if (isAdminPage()) return;
 
       const { data: profile, error: profileError } = await db
         .from("profiles")
@@ -447,33 +445,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } catch (error) {
       showError(error, "Session refresh error");
+      showLoggedOut();
 
-      const { data } = await db.auth.getSession().catch(() => ({
-        data: null
-      }));
-
-      currentUser = data?.session?.user || null;
-
-      if (currentUser) {
-        await checkAdminStatus();
-
-        if (isAdmin) {
-          window.location.replace("admin.html");
-          return;
-        }
-
-        showDashboard(currentProfile);
-      } else {
-        showLoggedOut();
-      }
+    } finally {
+      sessionCheckRunning = false;
     }
   }
 
   // ==================================================
-  // 11. SIGN UP
+  // 12. SIGN UP
   // ==================================================
 
-  $("signupForm")?.addEventListener("submit", async (event) => {
+  $("signupForm")?.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!db) {
@@ -517,7 +500,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (data.session) {
         setMessage("signupMessage", "Your account has been created.");
-        currentUser = data.user;
         await refreshSession();
       } else {
         setMessage(
@@ -525,22 +507,24 @@ document.addEventListener("DOMContentLoaded", () => {
           "Account created. Check your email to confirm your account before logging in."
         );
       }
+
     } catch (error) {
       setMessage(
         "signupMessage",
         error.message || "Account creation failed.",
         true
       );
+
     } finally {
       setButtonLoading(button, false);
     }
   });
 
   // ==================================================
-  // 12. LOGIN
+  // 13. LOGIN
   // ==================================================
 
-  $("loginForm")?.addEventListener("submit", async (event) => {
+  $("loginForm")?.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!db) {
@@ -552,33 +536,38 @@ document.addEventListener("DOMContentLoaded", () => {
     setButtonLoading(button, true, "Logging in...");
 
     try {
-      const { data, error } = await db.auth.signInWithPassword({
+      const { error } = await db.auth.signInWithPassword({
         email: $("loginEmail")?.value.trim() || "",
         password: $("loginPassword")?.value || ""
       });
 
       if (error) throw error;
 
-      currentUser = data.user;
-      currentProfile = null;
-
       await refreshSession();
 
       setMessage("loginMessage", "Login successful.");
+
     } catch (error) {
       console.error("Login error:", error);
-      setMessage("loginMessage", error.message || "Login failed.", true);
+
+      setMessage(
+        "loginMessage",
+        error.message || "Login failed.",
+        true
+      );
+
     } finally {
       setButtonLoading(button, false);
     }
   });
 
   // ==================================================
-  // 13. PASSWORD RESET
+  // 14. PASSWORD RESET
   // ==================================================
 
   $("showReset")?.addEventListener("click", () => {
     const panel = $("resetPasswordPanel");
+
     if (panel) panel.hidden = !panel.hidden;
   });
 
@@ -604,13 +593,18 @@ document.addEventListener("DOMContentLoaded", () => {
         "resetMessage",
         "If that email belongs to an account, a password reset link has been sent."
       );
+
     } catch (error) {
-      setMessage("resetMessage", error.message || "Could not send reset email.", true);
+      setMessage(
+        "resetMessage",
+        error.message || "Could not send reset email.",
+        true
+      );
     }
   });
 
   // ==================================================
-  // 14. LOGOUT
+  // 15. LOGOUT
   // ==================================================
 
   $("logoutButton")?.addEventListener("click", async () => {
@@ -618,19 +612,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       const { error } = await db.auth.signOut();
+
       if (error) throw error;
 
       showLoggedOut();
+
     } catch (error) {
       alert(error.message || "Could not log out.");
     }
   });
 
   // ==================================================
-  // 15. PROFILE UPDATE
+  // 16. PROFILE UPDATE
   // ==================================================
 
-  $("profileForm")?.addEventListener("submit", async (event) => {
+  $("profileForm")?.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!requireLogin("profileMessage", "profile editing")) return;
@@ -646,6 +642,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const button = $("profileForm").querySelector('button[type="submit"]');
+
     setButtonLoading(button, true, "Saving...");
 
     try {
@@ -665,15 +662,21 @@ document.addEventListener("DOMContentLoaded", () => {
       updateAccountLink(display_name);
 
       setMessage("profileMessage", "Your profile has been updated.");
+
     } catch (error) {
-      setMessage("profileMessage", error.message || "Could not update profile.", true);
+      setMessage(
+        "profileMessage",
+        error.message || "Could not update profile.",
+        true
+      );
+
     } finally {
       setButtonLoading(button, false);
     }
   });
 
   // ==================================================
-  // 16. SAVED RESOURCES
+  // 17. SAVED RESOURCES
   // ==================================================
 
   async function loadSavedResources() {
@@ -688,7 +691,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (error) throw error;
 
       savedResourceIds = new Set(
-        (data || []).map((row) => row.resource_id)
+        (data || []).map(row => row.resource_id)
       );
 
       if ($("savedNotesCount")) {
@@ -697,17 +700,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderSavedResources(data || []);
       updateSaveButtons();
+
     } catch (error) {
       showError(error, "Saved resource loading error");
 
       if ($("savedResourcesList")) {
-        $("savedResourcesList").textContent = "Could not load saved resources.";
+        $("savedResourcesList").textContent =
+          "Could not load saved resources.";
       }
     }
   }
 
   function renderSavedResources(rows) {
     const container = $("savedResourcesList");
+
     if (!container) return;
 
     if (!rows.length) {
@@ -715,9 +721,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    container.innerHTML = rows.map((row) => {
+    container.innerHTML = rows.map(row => {
       const resource = resourcesCache.find(
-        (item) => item.id === row.resource_id
+        item => item.id === row.resource_id
       );
 
       return `
@@ -734,7 +740,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateSaveButtons() {
-    document.querySelectorAll(".save-resource-button").forEach((button) => {
+    document.querySelectorAll(".save-resource-button").forEach(button => {
       const resourceId = button.dataset.resourceId;
 
       if (!resourceId || resourceId.startsWith("YOUR_")) {
@@ -767,6 +773,7 @@ document.addEventListener("DOMContentLoaded", () => {
           .eq("resource_id", resourceId);
 
         if (error) throw error;
+
       } else {
         const { error } = await db
           .from("saved_resources")
@@ -779,12 +786,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       await loadSavedResources();
+
     } catch (error) {
       alert(error.message || "Could not update saved resources.");
     }
   }
 
-  document.addEventListener("click", (event) => {
+  document.addEventListener("click", event => {
     const saveButton = event.target.closest(".save-resource-button");
 
     if (saveButton) {
@@ -800,10 +808,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 17. STUDENT QUESTIONS
+  // 18. STUDENT QUESTIONS
   // ==================================================
 
-  $("questionForm")?.addEventListener("submit", async (event) => {
+  $("questionForm")?.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!requireLogin("questionMessage", "private questions")) return;
@@ -820,6 +828,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const button = $("questionForm").querySelector('button[type="submit"]');
+
     setButtonLoading(button, true, "Submitting...");
 
     try {
@@ -841,8 +850,14 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       await loadDashboardActivity();
+
     } catch (error) {
-      setMessage("questionMessage", error.message || "Could not submit question.", true);
+      setMessage(
+        "questionMessage",
+        error.message || "Could not submit question.",
+        true
+      );
+
     } finally {
       setButtonLoading(button, false);
     }
@@ -852,6 +867,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!db || !currentUser) return;
 
     const container = $("questionHistory");
+
     if (!container) return;
 
     const { data, error } = await db
@@ -885,7 +901,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     container.innerHTML = `
       <h4>Your questions</h4>
-      ${data.map((item) => `
+      ${data.map(item => `
         <article class="challenge-explanation">
           <strong>${escapeHtml(item.topic)}</strong>
           <p>${escapeHtml(item.question)}</p>
@@ -893,7 +909,7 @@ document.addEventListener("DOMContentLoaded", () => {
             Status: ${escapeHtml(item.status || "pending")}
             · ${escapeHtml(formatDate(item.created_at))}
           </p>
-          ${(item.answers || []).map((answer) => `
+          ${(item.answers || []).map(answer => `
             <div class="notice">
               <strong>Response</strong>
               <p>${escapeHtml(answer.answer)}</p>
@@ -906,13 +922,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 18. BOOKINGS AND STUDENT ACTIVITY
+  // 19. BOOKINGS AND STUDENT ACTIVITY
   // ==================================================
 
   async function loadBookingHistory() {
     if (!db || !currentUser) return;
 
     const container = $("bookingHistory");
+
     if (!container) return;
 
     const { data, error } = await db
@@ -944,7 +961,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     container.innerHTML = `
       <h4>Tutoring bookings</h4>
-      ${data.map((booking) => `
+      ${data.map(booking => `
         <article class="challenge-explanation">
           <strong>${escapeHtml(booking.topic || "Tutoring session")}</strong>
           <p>
@@ -968,7 +985,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 19. BADGES
+  // 20. BADGES
   // ==================================================
 
   async function loadBadgeCollection() {
@@ -983,11 +1000,12 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 20. TUTORING BOOKING REQUESTS
+  // 21. TUTORING BOOKING REQUESTS
   // ==================================================
 
   function setMinimumBookingDate() {
     const dateInput = $("sessionDate");
+
     if (!dateInput) return;
 
     const now = new Date();
@@ -1015,7 +1033,7 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   });
 
-  $("bookingForm")?.addEventListener("submit", async (event) => {
+  $("bookingForm")?.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!requireLogin("bookingMessage", "tutoring bookings")) return;
@@ -1043,6 +1061,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const selectedDate = new Date(sessionDate + "T00:00:00");
     const today = new Date();
+
     today.setHours(0, 0, 0, 0);
 
     if (selectedDate < today) {
@@ -1050,6 +1069,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const button = $("bookingForm").querySelector('button[type="submit"]');
+
     setButtonLoading(button, true, "Sending request...");
 
     try {
@@ -1073,19 +1093,27 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       await loadBookingHistory();
+
     } catch (error) {
-      setMessage("bookingMessage", error.message || "Could not submit booking request.", true);
+      setMessage(
+        "bookingMessage",
+        error.message || "Could not submit booking request.",
+        true
+      );
+
     } finally {
       setButtonLoading(button, false);
     }
   });
 
   // ==================================================
-  // 21. WEEKLY CHALLENGES
+  // 22. WEEKLY CHALLENGES
   // ==================================================
 
   function showChallengeUnavailable() {
-    if ($("challengeArea")) $("challengeArea").innerHTML = "";
+    if ($("challengeArea")) {
+      $("challengeArea").innerHTML = "";
+    }
 
     if ($("challengeMessage")) {
       setMessage(
@@ -1105,7 +1133,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 22. LEADERBOARD
+  // 23. LEADERBOARD
   // ==================================================
 
   function showLeaderboardUnavailable() {
@@ -1115,14 +1143,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if ($("myRank")) {
-      $("myRank").textContent = "Personal rankings are not available yet.";
+      $("myRank").textContent =
+        "Personal rankings are not available yet.";
     }
   }
 
   showLeaderboardUnavailable();
 
   // ==================================================
-  // 23. BIRTHDAY REWARDS
+  // 24. BIRTHDAY REWARDS
   // ==================================================
 
   function showBirthdayUnavailable() {
@@ -1142,7 +1171,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showBirthdayUnavailable();
 
   // ==================================================
-  // 24. INITIALIZE APPLICATION
+  // 25. INITIALIZE APPLICATION
   // ==================================================
 
   if (!db) {
@@ -1154,22 +1183,30 @@ document.addEventListener("DOMContentLoaded", () => {
       true
     );
 
-    showChallengeUnavailable();
-    showBirthdayUnavailable();
-    showLeaderboardUnavailable();
-
   } else {
-    refreshSession();
+    // Register the authentication listener before checking the session.
+    // Ignore the initial event because refreshSession handles initialization.
+    db.auth.onAuthStateChange((event, session) => {
+      if (!authInitialized) return;
 
-    db.auth.onAuthStateChange((_event, session) => {
       currentUser = session?.user || null;
 
-      setTimeout(() => {
-        refreshSession();
-      }, 0);
+      // Do not run another session refresh for token refreshes.
+      if (event === "TOKEN_REFRESHED") return;
+
+      // Run after the current Supabase callback finishes.
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" ||
+          event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") {
+        Promise.resolve().then(() => refreshSession());
+      }
+    });
+
+    refreshSession().finally(() => {
+      authInitialized = true;
     });
   }
 
+  // Initial resource filtering only. No automatic scrolling or navigation.
   filterResources();
 
 });
