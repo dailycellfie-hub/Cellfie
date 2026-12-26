@@ -18,7 +18,7 @@
 }
 
 html {
-  scroll-behavior:smooth;
+  scroll-behavior:auto;
   scroll-padding-top:90px;
 }
 
@@ -47,7 +47,7 @@ button {
 }
 
 .site-header {
-  height:76px;
+  min-height:76px;
   padding:0 max(5vw,22px);
   display:flex;
   align-items:center;
