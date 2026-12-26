@@ -39,8 +39,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // 1. CONFIGURATION
   // ==================================================
 
-  const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
-  const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY";
+  const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
+const SUPABASE_ANON_KEY = "PASTE_YOUR_SUPABASE_PUBLISHABLE_KEY_HERE";
 
   const hasSupabaseConfig =
     !!window.supabase &&
