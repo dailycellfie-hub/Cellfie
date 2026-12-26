@@ -1,6 +1,7 @@
+
 /*
   CELLFIE FRONT END
-  Student accounts + secure admin question dashboard.
+  Student accounts + separate secure admin dashboard.
   AI tutor removed. Students receive manual responses.
 */
 
@@ -144,6 +145,20 @@ document.addEventListener("DOMContentLoaded", () => {
   // 3. ACCOUNT DISPLAY
   // ==================================================
 
+  function updateAccountLink(displayName) {
+    const accountLink = document.querySelector(".nav-account");
+
+    if (!accountLink) return;
+
+    if (displayName && currentUser) {
+      accountLink.textContent = `Hi, ${displayName}`;
+    } else {
+      accountLink.textContent = "My account";
+    }
+
+    accountLink.href = "#accounts";
+  }
+
   function showLoggedOut() {
     currentUser = null;
     currentProfile = null;
@@ -155,6 +170,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if ($("welcomeName")) $("welcomeName").textContent = "student";
     if ($("profileEmail")) $("profileEmail").textContent = "";
+
+    updateAccountLink(null);
 
     savedResourceIds.clear();
 
@@ -185,8 +202,10 @@ document.addEventListener("DOMContentLoaded", () => {
       $("profileEmail").textContent = currentUser?.email || "";
     }
 
+    updateAccountLink(displayName);
+
     if ($("adminPanel")) {
-      $("adminPanel").hidden = !isAdmin;
+      $("adminPanel").hidden = true;
     }
 
     loadSavedResources();
@@ -356,15 +375,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (error) {
         console.error("Admin verification failed:", error);
-        alert("Admin check error: " + error.message);
         isAdmin = false;
         return false;
       }
 
       isAdmin = data === true;
-
-      // TEMPORARY DIAGNOSTIC POPUP
-      alert("Admin check result: " + data);
 
       console.log("Cellfie admin status:", isAdmin);
 
@@ -372,7 +387,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     } catch (error) {
       console.error("Admin verification failed:", error);
-      alert("Admin check error: " + error.message);
       isAdmin = false;
       return false;
     }
@@ -400,10 +414,20 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
+      // Verify the user's admin role with Supabase.
       await checkAdminStatus();
 
+      // Admins use the separate admin dashboard.
+      if (isAdmin) {
+        const currentPage = window.location.pathname.toLowerCase();
+
+        if (!currentPage.endsWith("/admin.html")) {
+          window.location.replace("admin.html");
+          return;
+        }
+      }
+
       currentProfile = null;
-      showDashboard(null);
 
       const { data: profile, error: profileError } = await db
         .from("profiles")
@@ -419,10 +443,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       showDashboard(currentProfile);
 
-      if (isAdmin) {
-        await loadAdminQuestions();
-      }
-
       await loadResources();
 
     } catch (error) {
@@ -436,11 +456,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (currentUser) {
         await checkAdminStatus();
-        showDashboard(currentProfile);
 
         if (isAdmin) {
-          await loadAdminQuestions();
+          window.location.replace("admin.html");
+          return;
         }
+
+        showDashboard(currentProfile);
       } else {
         showLoggedOut();
       }
@@ -639,6 +661,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if ($("welcomeName")) {
         $("welcomeName").textContent = display_name;
       }
+
+      updateAccountLink(display_name);
 
       setMessage("profileMessage", "Your profile has been updated.");
     } catch (error) {
@@ -882,217 +906,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 18. ADMIN QUESTIONS DASHBOARD
-  // ==================================================
-
-  async function loadAdminQuestions() {
-    const container = $("adminPanel");
-    if (!container || !isAdmin || !currentUser) return;
-
-    container.hidden = false;
-
-    container.innerHTML = `
-      <div class="admin-dashboard">
-        <h2>Cellfie Admin Dashboard</h2>
-        <p>Review student biology questions and send responses.</p>
-        <button type="button" id="refreshAdminQuestions">
-          Refresh questions
-        </button>
-        <p id="adminQuestionMessage" role="status"></p>
-        <div id="adminQuestionsList">
-          Loading questions...
-        </div>
-      </div>
-    `;
-
-    $("refreshAdminQuestions")?.addEventListener("click", () => {
-      loadAdminQuestions();
-    });
-
-    const list = $("adminQuestionsList");
-
-    const { data: questions, error } = await db
-      .from("questions")
-      .select("id,student_id,topic,question,status,created_at")
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Admin question loading error:", error);
-      list.textContent =
-        "Could not load questions. Check the Supabase admin permissions.";
-      return;
-    }
-
-    if (!questions?.length) {
-      list.textContent = "No student questions have been submitted yet.";
-      return;
-    }
-
-    const studentIds = [...new Set(
-      questions.map((item) => item.student_id).filter(Boolean)
-    )];
-
-    let profilesById = {};
-
-    if (studentIds.length) {
-      const { data: profiles, error: profileError } = await db
-        .from("profiles")
-        .select("id,display_name")
-        .in("id", studentIds);
-
-      if (profileError) {
-        console.error("Student name loading error:", profileError);
-      } else {
-        (profiles || []).forEach((profile) => {
-          profilesById[profile.id] = profile.display_name;
-        });
-      }
-    }
-
-    const questionIds = questions.map((item) => item.id);
-
-    const { data: answers, error: answersError } = await db
-      .from("answers")
-      .select("id,question_id,answer,created_at")
-      .in("question_id", questionIds);
-
-    if (answersError) {
-      console.error("Admin answer loading error:", answersError);
-    }
-
-    const answersByQuestion = {};
-
-    (answers || []).forEach((answer) => {
-      if (!answersByQuestion[answer.question_id]) {
-        answersByQuestion[answer.question_id] = [];
-      }
-
-      answersByQuestion[answer.question_id].push(answer);
-    });
-
-    list.innerHTML = questions.map((item) => {
-      const studentName =
-        profilesById[item.student_id] || "Student";
-
-      const questionAnswers =
-        answersByQuestion[item.id] || [];
-
-      return `
-        <article class="admin-question-card"
-          style="background:#fff;padding:20px;margin:16px 0;border-radius:14px;border:1px solid #e5dced;">
-
-          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-            <strong>${escapeHtml(item.topic)}</strong>
-            <span>${escapeHtml(item.status || "pending")}</span>
-          </div>
-
-          <p><strong>Student:</strong> ${escapeHtml(studentName)}</p>
-          <p><strong>Submitted:</strong> ${escapeHtml(formatDate(item.created_at))}</p>
-
-          <p style="white-space:pre-wrap;">${escapeHtml(item.question)}</p>
-
-          <div class="admin-existing-answers">
-            ${questionAnswers.map((answer) => `
-              <div class="notice">
-                <strong>Previous response</strong>
-                <p style="white-space:pre-wrap;">${escapeHtml(answer.answer)}</p>
-                <small>${escapeHtml(formatDate(answer.created_at))}</small>
-              </div>
-            `).join("")}
-          </div>
-
-          <form class="admin-answer-form" data-question-id="${escapeHtml(item.id)}">
-            <label for="admin-answer-${escapeHtml(item.id)}">
-              Write your response
-            </label>
-
-            <textarea
-              id="admin-answer-${escapeHtml(item.id)}"
-              name="answer"
-              rows="4"
-              required
-              maxlength="10000"
-              placeholder="Write a helpful biology explanation..."
-              style="width:100%;margin:10px 0;padding:12px;border:1px solid #d8cce5;border-radius:10px;"
-            ></textarea>
-
-            <button type="submit">Send response</button>
-          </form>
-
-        </article>
-      `;
-    }).join("");
-
-    list.querySelectorAll(".admin-answer-form").forEach((form) => {
-      form.addEventListener("submit", submitAdminAnswer);
-    });
-  }
-
-  async function submitAdminAnswer(event) {
-    event.preventDefault();
-
-    if (!isAdmin || !currentUser) {
-      return setMessage(
-        "adminQuestionMessage",
-        "Admin permission is required to send responses.",
-        true
-      );
-    }
-
-    const form = event.currentTarget;
-    const questionId = form.dataset.questionId;
-    const answerText = form.elements.answer.value.trim();
-
-    if (!answerText) return;
-
-    const button = form.querySelector('button[type="submit"]');
-    setButtonLoading(button, true, "Sending...");
-
-    try {
-      const { error: answerError } = await db
-        .from("answers")
-        .insert({
-          question_id: questionId,
-          answer: answerText
-        });
-
-      if (answerError) throw answerError;
-
-      const { error: statusError } = await db
-        .from("questions")
-        .update({ status: "answered" })
-        .eq("id", questionId);
-
-      if (statusError) {
-        throw new Error(
-          "Your answer was saved, but the question status could not be updated: " +
-          statusError.message
-        );
-      }
-
-      setMessage(
-        "adminQuestionMessage",
-        "Response successfully saved!"
-      );
-
-      await loadAdminQuestions();
-      await loadQuestionHistory();
-
-    } catch (error) {
-      console.error("Admin answer submission error:", error);
-
-      setMessage(
-        "adminQuestionMessage",
-        error.message || "Could not save your response.",
-        true
-      );
-
-      setButtonLoading(button, false);
-    }
-  }
-
-  // ==================================================
-  // 19. BOOKINGS AND STUDENT ACTIVITY
+  // 18. BOOKINGS AND STUDENT ACTIVITY
   // ==================================================
 
   async function loadBookingHistory() {
@@ -1154,7 +968,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 20. BADGES
+  // 19. BADGES
   // ==================================================
 
   async function loadBadgeCollection() {
@@ -1169,7 +983,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 21. TUTORING BOOKING REQUESTS
+  // 20. TUTORING BOOKING REQUESTS
   // ==================================================
 
   function setMinimumBookingDate() {
@@ -1267,7 +1081,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 22. WEEKLY CHALLENGES
+  // 21. WEEKLY CHALLENGES
   // ==================================================
 
   function showChallengeUnavailable() {
@@ -1291,7 +1105,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 23. LEADERBOARD
+  // 22. LEADERBOARD
   // ==================================================
 
   function showLeaderboardUnavailable() {
@@ -1308,7 +1122,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showLeaderboardUnavailable();
 
   // ==================================================
-  // 24. BIRTHDAY REWARDS
+  // 23. BIRTHDAY REWARDS
   // ==================================================
 
   function showBirthdayUnavailable() {
@@ -1328,7 +1142,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showBirthdayUnavailable();
 
   // ==================================================
-  // 25. INITIALIZE APPLICATION
+  // 24. INITIALIZE APPLICATION
   // ==================================================
 
   if (!db) {
