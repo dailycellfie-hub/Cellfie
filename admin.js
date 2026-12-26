@@ -1,8 +1,9 @@
+
 document.addEventListener("DOMContentLoaded", async () => {
   "use strict";
 
   const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcZQ6";
+  const SUPABASE_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
   const db = window.supabase.createClient(
     SUPABASE_URL,
@@ -37,19 +38,42 @@ document.addEventListener("DOMContentLoaded", async () => {
       await db.auth.getSession();
 
     if (sessionError || !sessionData.session) {
-      window.location.replace("index.html#accounts");
+      showMessage(
+        "You are not logged in. Please return to the main website and log in.",
+        true
+      );
+      questionsElement.textContent = "Login required.";
       return false;
     }
 
     currentUser = sessionData.session.user;
-    emailElement.textContent = `Signed in as ${currentUser.email}`;
+
+    emailElement.textContent =
+      `Signed in as ${currentUser.email}`;
 
     const { data, error } = await db.rpc("is_cellfie_admin");
 
     if (error || data !== true) {
-      window.location.replace("index.html#accounts");
+      console.error("Admin verification failed:", {
+        error,
+        data,
+        userId: currentUser.id
+      });
+
+      showMessage(
+        "Admin verification failed. Your account was not recognized as an administrator.",
+        true
+      );
+
+      questionsElement.textContent =
+        "The dashboard could not verify administrator permissions.";
+
       return false;
     }
+
+    console.log("Cellfie admin verification successful.");
+
+    showMessage("Administrator verified successfully.");
 
     return true;
   }
@@ -94,7 +118,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       .order("created_at", { ascending: true });
 
     if (answerError) {
-      showMessage("Questions loaded, but existing answers could not be loaded.", true);
+      showMessage(
+        "Questions loaded, but existing answers could not be loaded.",
+        true
+      );
     }
 
     questionsElement.innerHTML = questions.map(question => {
@@ -135,9 +162,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
           ${answerHTML}
 
-          <form class="admin-answer-form" data-question-id="${escapeHTML(question.id)}">
+          <form class="admin-answer-form"
+            data-question-id="${escapeHTML(question.id)}">
+
             <label>
-              <strong>${isAnswered ? "Add another response" : "Write your response"}</strong>
+              <strong>
+                ${isAnswered ? "Add another response" : "Write your response"}
+              </strong>
             </label>
 
             <textarea
@@ -182,7 +213,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       });
 
     if (insertError) {
-      showMessage("Could not submit answer: " + insertError.message, true);
+      showMessage(
+        "Could not submit answer: " + insertError.message,
+        true
+      );
+
       submitButton.disabled = false;
       submitButton.textContent = "Send Answer";
       return;
@@ -210,12 +245,21 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   logoutButton.addEventListener("click", async () => {
     await db.auth.signOut();
-    window.location.replace("index.html");
+    window.location.replace("./index.html");
   });
 
-  const allowed = await verifyAdmin();
+  try {
+    const allowed = await verifyAdmin();
 
-  if (allowed) {
-    await loadQuestions();
+    if (allowed) {
+      await loadQuestions();
+    }
+  } catch (error) {
+    console.error("Admin dashboard initialization failed:", error);
+
+    showMessage(
+      "The dashboard encountered an error: " + error.message,
+      true
+    );
   }
 });
