@@ -1,3 +1,4 @@
+
 /*
   CELLFIE FRONT END
 
@@ -43,7 +44,6 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentProfile = null;
   let resourcesCache = [];
   let savedResourceIds = new Set();
-  let activeChatSession = null;
   let authRefreshRunning = false;
 
   // ==================================================
@@ -161,7 +161,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if ($("adminPanel")) $("adminPanel").hidden = true;
 
     savedResourceIds.clear();
-    activeChatSession = null;
 
     updateSaveButtons();
     showChallengeUnavailable();
@@ -1155,242 +1154,7 @@ document.addEventListener("DOMContentLoaded", () => {
   protectAdminDashboard();
 
   // ==================================================
-  // 19. AI BIOLOGY TUTOR
-  // ==================================================
-
-  function createTutorInterface() {
-    if ($("aiTutorSection")) return;
-
-    const questionsSection = $("questions");
-    if (!questionsSection) return;
-
-    const section = document.createElement("section");
-
-    section.className = "section";
-    section.id = "aiTutorSection";
-
-    section.innerHTML = `
-      <div class="section-heading">
-        <p class="eyebrow">CELLFIE STUDY SUPPORT</p>
-        <h2>Biology study tutor</h2>
-        <p>Ask a biology question and get help understanding the concept.</p>
-      </div>
-
-      <div class="panel">
-        <div
-          id="aiTutorConversation"
-          aria-live="polite"
-          aria-label="Tutor conversation"
-        >
-          <div class="challenge-explanation">
-            <strong>Cellfie tutor</strong>
-            <p>
-              Welcome to your biology study tutor!
-              Ask a question about biology to get started.
-            </p>
-          </div>
-        </div>
-
-        <form id="aiTutorForm" class="form-stack">
-          <label for="aiTutorInput">Your biology question</label>
-
-          <textarea
-            id="aiTutorInput"
-            rows="3"
-            maxlength="2000"
-            placeholder="Ask a biology question..."
-            required
-          ></textarea>
-
-          <button class="button primary" type="submit">
-            Ask the tutor
-          </button>
-
-          <p
-            class="form-message"
-            id="aiTutorMessage"
-            role="status"
-          ></p>
-        </form>
-
-        <p class="small-note">
-          Cellfie's AI tutor provides educational support.
-          Never share passwords or private personal information.
-        </p>
-      </div>
-    `;
-
-    questionsSection.insertAdjacentElement("afterend", section);
-
-    $("aiTutorForm")?.addEventListener("submit", sendTutorMessage);
-  }
-
-  async function loadChatHistory(sessionId) {
-    if (!db || !currentUser || !sessionId) return;
-
-    const conversation = $("aiTutorConversation");
-    if (!conversation) return;
-
-    const { data, error } = await db
-      .from("chat_messages")
-      .select("sender,message,created_at")
-      .eq("session_id", sessionId)
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      showError(error, "Chat history error");
-      return;
-    }
-
-    conversation.innerHTML = "";
-
-    (data || []).forEach((message) => {
-      appendChatMessage(
-        message.sender === "student" ? "You" : "Cellfie tutor",
-        message.message
-      );
-    });
-  }
-
-  function appendChatMessage(label, message) {
-    const conversation = $("aiTutorConversation");
-    if (!conversation) return;
-
-    const wrapper = document.createElement("div");
-    wrapper.className = "challenge-explanation";
-
-    const heading = document.createElement("strong");
-    heading.textContent = label;
-
-    const paragraph = document.createElement("p");
-    paragraph.textContent = message;
-
-    wrapper.append(heading, paragraph);
-    conversation.appendChild(wrapper);
-  }
-
-  async function createChatSession(firstMessage) {
-    const title = firstMessage.slice(0, 70);
-
-    const { data, error } = await db
-      .from("chat_sessions")
-      .insert({
-        student_id: currentUser.id,
-        title
-      })
-      .select("id")
-      .single();
-
-    if (error) throw error;
-
-    activeChatSession = data.id;
-    return data.id;
-  }
-
-  async function saveChatMessage(sessionId, sender, message) {
-    const { error } = await db
-      .from("chat_messages")
-      .insert({
-        session_id: sessionId,
-        sender,
-        message
-      });
-
-    if (error) throw error;
-  }
-
-  async function sendTutorMessage(event) {
-    event.preventDefault();
-
-    if (!requireLogin("aiTutorMessage", "the biology tutor")) return;
-
-    const input = $("aiTutorInput");
-    const prompt = input?.value.trim() || "";
-
-    if (!prompt) {
-      return setMessage(
-        "aiTutorMessage",
-        "Enter a biology question first.",
-        true
-      );
-    }
-
-    const button = $("aiTutorForm").querySelector(
-      'button[type="submit"]'
-    );
-
-    setButtonLoading(button, true, "Thinking...");
-
-    try {
-      if (!activeChatSession) {
-        await createChatSession(prompt);
-      }
-
-      await saveChatMessage(
-        activeChatSession,
-        "student",
-        prompt
-      );
-
-      appendChatMessage("You", prompt);
-
-      const { data, error } = await db.functions.invoke(
-        "bright-action",
-        {
-          body: {
-            message: prompt,
-            session_id: activeChatSession
-          }
-        }
-      );
-
-      if (error) {
-        console.error("Biology tutor function error:", error);
-        throw new Error(
-          "The AI tutor service could not respond. Check that the bright-action function is deployed."
-        );
-      }
-
-      const reply = data?.reply;
-
-      if (!reply || typeof reply !== "string") {
-        console.error("Unexpected tutor response:", data);
-        throw new Error(
-          "The AI tutor did not return a valid response."
-        );
-      }
-
-      await saveChatMessage(
-        activeChatSession,
-        "assistant",
-        reply
-      );
-
-      appendChatMessage("Cellfie tutor", reply);
-
-      input.value = "";
-
-      setMessage(
-        "aiTutorMessage",
-        "Response received."
-      );
-    } catch (error) {
-      console.error("AI tutor error:", error);
-
-      setMessage(
-        "aiTutorMessage",
-        error.message || "The tutor could not respond.",
-        true
-      );
-    } finally {
-      setButtonLoading(button, false);
-    }
-  }
-
-  createTutorInterface();
-
-  // ==================================================
-  // 20. INITIALIZE APPLICATION
+  // 19. INITIALIZE APPLICATION
   // ==================================================
 
   if (!db) {
@@ -1419,3 +1183,4 @@ document.addEventListener("DOMContentLoaded", () => {
   filterResources();
 
 });
+
