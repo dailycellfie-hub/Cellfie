@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
-  const ADMIN_PAGE = "Admin.html";
+  const ADMIN_PAGE = "admin.html";
 
   const $ = (id) => document.getElementById(id);
 
