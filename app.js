@@ -352,20 +352,26 @@ document.addEventListener("DOMContentLoaded", () => {
       return false;
     }
 
-    const { data, error } = await db
-      .from("admin_users")
-      .select("user_id")
-      .eq("user_id", currentUser.id)
-      .maybeSingle();
+    try {
+      const { data, error } = await db.rpc("is_cellfie_admin");
 
-    if (error) {
+      if (error) {
+        console.error("Admin verification failed:", error);
+        isAdmin = false;
+        return false;
+      }
+
+      isAdmin = data === true;
+
+      console.log("Cellfie admin status:", isAdmin);
+
+      return isAdmin;
+
+    } catch (error) {
       console.error("Admin verification failed:", error);
       isAdmin = false;
       return false;
     }
-
-    isAdmin = !!data;
-    return isAdmin;
   }
 
   async function refreshSession() {
@@ -427,6 +433,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (currentUser) {
         await checkAdminStatus();
         showDashboard(currentProfile);
+
+        if (isAdmin) {
+          await loadAdminQuestions();
+        }
       } else {
         showLoggedOut();
       }
@@ -1345,4 +1355,3 @@ document.addEventListener("DOMContentLoaded", () => {
   filterResources();
 
 });
-
