@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", async () => {
   "use strict";
 
@@ -816,7 +815,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   // 14. WEEKLY BIOLOGY CHALLENGES
   // ==========================================
 
-  // Build the ten question cards.
   function buildChallengeQuestionEditor() {
     challengeQuestionsEditor.innerHTML = "";
 
@@ -841,56 +839,28 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="challenge-options-grid">
           <div>
             <label for="challengeOptionA${number}">Option A</label>
-            <input
-              id="challengeOptionA${number}"
-              name="option_a"
-              type="text"
-              required
-              placeholder="Answer choice A"
-            >
+            <input id="challengeOptionA${number}" name="option_a" type="text" required placeholder="Answer choice A">
           </div>
 
           <div>
             <label for="challengeOptionB${number}">Option B</label>
-            <input
-              id="challengeOptionB${number}"
-              name="option_b"
-              type="text"
-              required
-              placeholder="Answer choice B"
-            >
+            <input id="challengeOptionB${number}" name="option_b" type="text" required placeholder="Answer choice B">
           </div>
 
           <div>
             <label for="challengeOptionC${number}">Option C</label>
-            <input
-              id="challengeOptionC${number}"
-              name="option_c"
-              type="text"
-              required
-              placeholder="Answer choice C"
-            >
+            <input id="challengeOptionC${number}" name="option_c" type="text" required placeholder="Answer choice C">
           </div>
 
           <div>
             <label for="challengeOptionD${number}">Option D</label>
-            <input
-              id="challengeOptionD${number}"
-              name="option_d"
-              type="text"
-              required
-              placeholder="Answer choice D"
-            >
+            <input id="challengeOptionD${number}" name="option_d" type="text" required placeholder="Answer choice D">
           </div>
         </div>
 
         <div>
           <label for="challengeCorrect${number}">Correct answer</label>
-          <select
-            id="challengeCorrect${number}"
-            name="correct_option"
-            required
-          >
+          <select id="challengeCorrect${number}" name="correct_option" required>
             <option value="">Choose the correct answer</option>
             <option value="A">A</option>
             <option value="B">B</option>
@@ -1018,84 +988,104 @@ document.addEventListener("DOMContentLoaded", async () => {
     buildChallengeQuestionEditor();
   }
 
+  // ==========================================
+  // LOAD CHALLENGES
+  // ==========================================
+
   async function loadChallenges() {
     challengesList.textContent = "Loading challenges...";
-    showChallengeMessage("");
+    showChallengeMessage("Connecting to the challenges database...");
 
-    const { data, error } = await db
-      .from("challenges")
-      .select("id, title, description, week_start, week_end, status, created_at")
-      .order("week_start", { ascending: false });
+    try {
+      const result = await withTimeout(
+        db
+          .from("challenges")
+          .select("id, title, description, week_start, week_end, status, created_at")
+          .order("week_start", { ascending: false }),
+        "The challenges database query"
+      );
 
-    if (error) {
+      if (result.error) {
+        throw new Error(result.error.message);
+      }
+
+      const data = result.data || [];
+
+      if (data.length === 0) {
+        challengesList.innerHTML =
+          '<div class="admin-empty">No challenges have been created yet. Use the form below to create your first challenge.</div>';
+
+        showChallengeMessage("Connected successfully. No challenges have been created yet.");
+        return;
+      }
+
+      challengesList.innerHTML = data.map(challenge => {
+        const status = String(challenge.status || "draft").toLowerCase();
+
+        const statusStyle = {
+          draft: "status-draft",
+          published: "status-published",
+          archived: "status-archived"
+        }[status] || "status-draft";
+
+        return `
+          <article class="challenge-card">
+            <h3>${escapeHTML(challenge.title)}</h3>
+
+            <p>
+              <span class="status-pill ${statusStyle}">
+                ${escapeHTML(status)}
+              </span>
+            </p>
+
+            <p>${escapeHTML(challenge.description || "No description provided.")}</p>
+
+            <p>
+              <strong>Start:</strong>
+              ${escapeHTML(formatDate(challenge.week_start))}
+            </p>
+
+            <p>
+              <strong>End:</strong>
+              ${escapeHTML(formatDate(challenge.week_end))}
+            </p>
+
+            <div class="challenge-card-actions">
+              <button type="button" class="secondary edit-challenge" data-id="${escapeHTML(challenge.id)}">
+                Edit
+              </button>
+
+              ${
+                status !== "archived"
+                  ? `
+                    <button type="button" class="danger archive-challenge" data-id="${escapeHTML(challenge.id)}">
+                      Archive
+                    </button>
+                  `
+                  : ""
+              }
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      showChallengeMessage(`${data.length} challenge(s) loaded successfully.`);
+
+    } catch (error) {
       console.error("Challenge loading error:", error);
+
       challengesList.textContent = "Could not load challenges.";
-      showChallengeMessage("Could not load challenges: " + error.message, true);
-      return;
+
+      showChallengeMessage(
+        "Challenge loading failed: " + error.message,
+        true
+      );
     }
-
-    if (!data || data.length === 0) {
-      challengesList.innerHTML =
-        '<div class="admin-empty">No challenges have been created yet. Use the form below to create your first challenge.</div>';
-      return;
-    }
-
-    challengesList.innerHTML = data.map(challenge => {
-      const status = String(challenge.status || "draft").toLowerCase();
-
-      const statusStyle = {
-        draft: "status-draft",
-        published: "status-published",
-        archived: "status-archived"
-      }[status] || "status-draft";
-
-      return `
-        <article class="challenge-card">
-          <h3>${escapeHTML(challenge.title)}</h3>
-
-          <p>
-            <span class="status-pill ${statusStyle}">
-              ${escapeHTML(status)}
-            </span>
-          </p>
-
-          <p>${escapeHTML(challenge.description || "No description provided.")}</p>
-
-          <p>
-            <strong>Start:</strong> ${escapeHTML(formatDate(challenge.week_start))}
-          </p>
-
-          <p>
-            <strong>End:</strong> ${escapeHTML(formatDate(challenge.week_end))}
-          </p>
-
-          <div class="challenge-card-actions">
-            <button
-              type="button"
-              class="secondary edit-challenge"
-              data-id="${escapeHTML(challenge.id)}"
-            >
-              Edit
-            </button>
-
-            ${
-              status !== "archived"
-                ? `
-                  <button
-                    type="button"
-                    class="danger archive-challenge"
-                    data-id="${escapeHTML(challenge.id)}"
-                  >
-                    Archive
-                  </button>
-                `
-                : ""
-            }
-          </div>
-        </article>
-      `;
-    }).join("");
   }
+
+  // ==========================================
+  // EDIT CHALLENGE
+  // ==========================================
 
   async function editChallenge(id) {
     showChallengeMessage("Loading challenge...");
@@ -1163,6 +1153,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  // ==========================================
+  // SAVE CHALLENGE
+  // ==========================================
+
   async function saveChallenge(action) {
     const title = challengeTitle.value.trim();
     const description = challengeDescription.value.trim();
@@ -1207,9 +1201,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       let savedChallengeId = existingId;
 
-      // Always keep the challenge as a draft while its questions are being saved.
-      // Publishing happens only after all ten questions and answer keys are saved.
-
       const challengeData = {
         title,
         description,
@@ -1226,8 +1217,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (error) throw error;
 
-        // Remove old questions. Their answer keys are removed through the
-        // database foreign-key cascade.
         const { error: deleteError } = await db
           .from("challenge_questions")
           .delete()
@@ -1250,7 +1239,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         savedChallengeId = data.id;
       }
 
-      // Save the ten question records.
       const questionRows = questions.map(question => ({
         challenge_id: savedChallengeId,
         question_order: question.question_order,
@@ -1272,7 +1260,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         throw new Error("The database did not save all ten questions.");
       }
 
-      // Match each answer key to the saved question by question order.
       const answerKeyRows = questions.map(question => {
         const savedQuestion = savedQuestions.find(
           item => item.question_order === question.question_order
@@ -1295,7 +1282,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (answerKeyError) throw answerKeyError;
 
-      // Only publish after all ten questions and answer keys were saved.
       if (isPublishing) {
         const { error: publishError } = await db
           .from("challenges")
@@ -1332,6 +1318,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  // ==========================================
+  // ARCHIVE CHALLENGE
+  // ==========================================
+
   async function archiveChallenge(id, button) {
     const confirmed = window.confirm(
       "Archive this challenge? It will no longer be available as an active challenge."
@@ -1359,7 +1349,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     await loadChallenges();
   }
 
-  // Challenge list actions.
+  // ==========================================
+  // CHALLENGE BUTTONS AND FORMS
+  // ==========================================
+
   challengesList.addEventListener("click", async event => {
     const editButton = event.target.closest(".edit-challenge");
     const archiveButton = event.target.closest(".archive-challenge");
@@ -1374,7 +1367,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Challenge form submission.
   challengeForm.addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -1388,13 +1380,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     await saveChallenge(action);
   });
 
-  // Cancel editing and return to a blank form.
   cancelChallengeEditButton.addEventListener("click", () => {
     resetChallengeForm();
     showChallengeMessage("Editing cancelled. The existing challenge was not changed.");
   });
 
-  // Refresh challenge list.
   refreshChallengesButton.addEventListener("click", loadChallenges);
 
   // ==========================================
