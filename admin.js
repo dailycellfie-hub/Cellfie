@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   "use strict";
 
   // ==========================================
-  // 1. SUPABASE CONFIGURATION
+  // 1. SUPABASE
   // ==========================================
 
   const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
@@ -15,7 +15,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   );
 
   // ==========================================
-  // 2. PAGE ELEMENTS
+  // 2. ELEMENTS
   // ==========================================
 
   const emailElement = document.getElementById("adminEmail");
@@ -24,22 +24,59 @@ document.addEventListener("DOMContentLoaded", async () => {
   const logoutButton = document.getElementById("adminLogoutButton");
   const refreshButton = document.getElementById("refreshAdminQuestions");
 
+  const calendarGrid = document.getElementById("calendarGrid");
+  const calendarMonth = document.getElementById("calendarMonth");
+  const previousMonthButton = document.getElementById("previousMonth");
+  const nextMonthButton = document.getElementById("nextMonth");
+
+  const selectedDateHeading = document.getElementById("selectedDateHeading");
+  const selectedDaySlots = document.getElementById("selectedDaySlots");
+
   const availabilityForm = document.getElementById("availabilityForm");
+  const availabilityId = document.getElementById("availabilityId");
   const availabilityDate = document.getElementById("availabilityDate");
   const availabilityStart = document.getElementById("availabilityStart");
   const availabilityEnd = document.getElementById("availabilityEnd");
   const availabilityStatus = document.getElementById("availabilityStatus");
   const availabilityPrice = document.getElementById("availabilityPrice");
   const availabilityMessage = document.getElementById("availabilityMessage");
-  const availabilityList = document.getElementById("availabilityList");
-  const refreshAvailabilityButton = document.getElementById("refreshAvailability");
+  const saveAvailabilityButton = document.getElementById("saveAvailabilityButton");
+  const cancelEditButton = document.getElementById("cancelAvailabilityEdit");
+  const availabilityFormHeading = document.getElementById("availabilityFormHeading");
+
+  // ==========================================
+  // 3. STATE
+  // ==========================================
 
   let currentUser = null;
-  let editingAvailabilityId = null;
+  let availability = [];
+
+  const today = new Date();
+
+  let displayedMonth = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    1
+  );
+
+  let selectedDate = dateToString(today);
 
   // ==========================================
-  // 3. GENERAL HELPERS
+  // 4. HELPERS
   // ==========================================
+
+  function dateToString(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  }
+
+  function stringToDate(value) {
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
 
   function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -49,6 +86,29 @@ document.addEventListener("DOMContentLoaded", async () => {
       '"': "&quot;",
       "'": "&#039;"
     })[character]);
+  }
+
+  function formatDate(value) {
+    return stringToDate(value).toLocaleDateString([], {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric"
+    });
+  }
+
+  function formatTime(value) {
+    if (!value) return "";
+
+    const [hour, minute] = value.slice(0, 5).split(":").map(Number);
+    const date = new Date();
+
+    date.setHours(hour, minute, 0, 0);
+
+    return date.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit"
+    });
   }
 
   function showMessage(message, isError = false) {
@@ -61,54 +121,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     availabilityMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
-  function getLocalDateString() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
-  }
-
-  function formatTime(time) {
-    if (!time) return "";
-
-    const parts = time.split(":");
-    const hour = Number(parts[0]);
-    const minute = parts[1];
-
-    const date = new Date();
-    date.setHours(hour, Number(minute), 0, 0);
-
-    return date.toLocaleTimeString([], {
-      hour: "numeric",
-      minute: "2-digit"
-    });
-  }
-
-  function formatDate(dateString) {
-    const [year, month, day] = dateString.split("-").map(Number);
-
-    return new Date(year, month - 1, day).toLocaleDateString([], {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      year: "numeric"
-    });
-  }
-
   function resetAvailabilityForm() {
-    editingAvailabilityId = null;
     availabilityForm.reset();
+    availabilityId.value = "";
+    availabilityDate.value = selectedDate;
+    availabilityDate.min = dateToString(today);
 
-    availabilityDate.min = getLocalDateString();
-
-    availabilityForm.querySelector('button[type="submit"]').textContent =
-      "Add Availability";
+    saveAvailabilityButton.textContent = "Add time slot";
+    availabilityFormHeading.textContent = "Add a time slot";
+    cancelEditButton.hidden = true;
   }
 
   // ==========================================
-  // 4. ADMIN VERIFICATION
+  // 5. ADMIN VERIFICATION
   // ==========================================
 
   async function verifyAdmin() {
@@ -117,53 +142,431 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (sessionError || !sessionData.session) {
       showMessage(
-        "You are not logged in. Please return to the main website and log in.",
+        "You are not logged in. Return to the main website and log in.",
         true
       );
 
       questionsElement.textContent = "Login required.";
-      availabilityList.textContent = "Login required.";
+      calendarGrid.textContent = "Login required.";
 
       return false;
     }
 
     currentUser = sessionData.session.user;
-
-    emailElement.textContent =
-      `Signed in as ${currentUser.email}`;
+    emailElement.textContent = `Signed in as ${currentUser.email}`;
 
     const { data, error } = await db.rpc("is_cellfie_admin");
 
     if (error || data !== true) {
-      console.error("Admin verification failed:", {
-        error,
-        data,
-        userId: currentUser.id
-      });
+      console.error("Admin verification failed:", error, data);
 
       showMessage(
-        "Admin verification failed. Your account was not recognized as an administrator.",
+        "Your account could not be verified as an administrator.",
         true
       );
 
-      questionsElement.textContent =
-        "The dashboard could not verify administrator permissions.";
-
-      availabilityList.textContent =
-        "Administrator permissions required.";
+      questionsElement.textContent = "Administrator permissions required.";
+      calendarGrid.textContent = "Administrator permissions required.";
 
       return false;
     }
 
-    console.log("Cellfie admin verification successful.");
-
     showMessage("Administrator verified successfully.");
-
     return true;
   }
 
   // ==========================================
-  // 5. STUDENT QUESTIONS
+  // 6. LOAD AVAILABILITY FROM SUPABASE
+  // ==========================================
+
+  async function loadAvailability() {
+    selectedDaySlots.textContent = "Loading availability...";
+
+    const { data, error } = await db
+      .from("tutoring_availability")
+      .select("*")
+      .order("slot_date", { ascending: true })
+      .order("start_time", { ascending: true });
+
+    if (error) {
+      console.error("Availability loading error:", error);
+
+      selectedDaySlots.textContent = "Could not load availability.";
+      showAvailabilityMessage(error.message, true);
+      return;
+    }
+
+    availability = data || [];
+
+    renderCalendar();
+    renderSelectedDay();
+  }
+
+  // ==========================================
+  // 7. CALENDAR DISPLAY
+  // ==========================================
+
+  function renderCalendar() {
+    const year = displayedMonth.getFullYear();
+    const month = displayedMonth.getMonth();
+
+    calendarMonth.textContent = displayedMonth.toLocaleDateString([], {
+      month: "long",
+      year: "numeric"
+    });
+
+    calendarGrid.innerHTML = "";
+
+    const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    weekdays.forEach(day => {
+      const heading = document.createElement("div");
+      heading.className = "weekday";
+      heading.textContent = day;
+      calendarGrid.appendChild(heading);
+    });
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+
+    for (let cell = 0; cell < totalCells; cell++) {
+      const dayNumber = cell - firstDay + 1;
+
+      const cellDate = new Date(year, month, dayNumber);
+      const dateString = dateToString(cellDate);
+
+      const inMonth = cellDate.getMonth() === month;
+
+      const daySlots = availability.filter(
+        slot => slot.slot_date === dateString
+      );
+
+      const button = document.createElement("button");
+
+      button.type = "button";
+      button.className = "calendar-day";
+
+      if (!inMonth) button.classList.add("other-month");
+      if (dateString === selectedDate) button.classList.add("selected");
+      if (dateString === dateToString(today)) button.classList.add("today");
+
+      const number = document.createElement("span");
+      number.className = "day-number";
+      number.textContent = cellDate.getDate();
+
+      button.appendChild(number);
+
+      const indicators = document.createElement("span");
+      indicators.className = "day-indicators";
+
+      const statuses = [...new Set(daySlots.map(slot => slot.status))];
+
+      if (daySlots.some(slot => slot.price_type === "happy_hour" && slot.status === "available")) {
+        const dot = document.createElement("i");
+        dot.className = "day-dot dot-happy";
+        dot.title = "Happy Hour";
+        indicators.appendChild(dot);
+      }
+
+      statuses.forEach(status => {
+        if (status === "booked") return;
+
+        const dot = document.createElement("i");
+
+        dot.className = status === "available"
+          ? "day-dot dot-available"
+          : "day-dot dot-unavailable";
+
+        dot.title = status;
+        indicators.appendChild(dot);
+      });
+
+      if (daySlots.some(slot => slot.status === "booked")) {
+        const dot = document.createElement("i");
+        dot.className = "day-dot dot-booked";
+        dot.title = "Booked";
+        indicators.appendChild(dot);
+      }
+
+      button.appendChild(indicators);
+
+      button.addEventListener("click", () => {
+        selectedDate = dateString;
+        availabilityDate.value = selectedDate;
+
+        renderCalendar();
+        renderSelectedDay();
+        resetAvailabilityForm();
+      });
+
+      calendarGrid.appendChild(button);
+    }
+  }
+
+  // ==========================================
+  // 8. SELECTED DATE DETAILS
+  // ==========================================
+
+  function renderSelectedDay() {
+    selectedDateHeading.textContent = formatDate(selectedDate);
+
+    const daySlots = availability
+      .filter(slot => slot.slot_date === selectedDate)
+      .sort((a, b) => a.start_time.localeCompare(b.start_time));
+
+    if (daySlots.length === 0) {
+      selectedDaySlots.innerHTML =
+        '<div class="admin-empty">No time slots added for this date.</div>';
+      return;
+    }
+
+    selectedDaySlots.innerHTML = daySlots.map(slot => {
+      const statusLabels = {
+        available: "Available",
+        unavailable: "Unavailable / Blocked",
+        booked: "Booked"
+      };
+
+      const statusClass = {
+        available: "status-available",
+        unavailable: "status-unavailable",
+        booked: "status-booked"
+      };
+
+      const happyHour = slot.price_type === "happy_hour";
+
+      return `
+        <article class="availability-item">
+          <p>
+            <strong>
+              ${escapeHTML(formatTime(slot.start_time))}
+              – ${escapeHTML(formatTime(slot.end_time))}
+            </strong>
+          </p>
+
+          <p>
+            <span class="status-pill ${statusClass[slot.status] || "status-unavailable"}">
+              ${escapeHTML(statusLabels[slot.status] || slot.status)}
+            </span>
+          </p>
+
+          <p>
+            ${happyHour ? "💜 Happy Hour pricing" : "Regular pricing"}
+          </p>
+
+          <div class="availability-actions">
+            <button
+              type="button"
+              class="secondary edit-slot"
+              data-id="${escapeHTML(slot.id)}">
+              Edit
+            </button>
+
+            <button
+              type="button"
+              class="danger delete-slot"
+              data-id="${escapeHTML(slot.id)}">
+              Delete
+            </button>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  // ==========================================
+  // 9. MONTH NAVIGATION
+  // ==========================================
+
+  previousMonthButton.addEventListener("click", () => {
+    displayedMonth = new Date(
+      displayedMonth.getFullYear(),
+      displayedMonth.getMonth() - 1,
+      1
+    );
+
+    renderCalendar();
+  });
+
+  nextMonthButton.addEventListener("click", () => {
+    displayedMonth = new Date(
+      displayedMonth.getFullYear(),
+      displayedMonth.getMonth() + 1,
+      1
+    );
+
+    renderCalendar();
+  });
+
+  // ==========================================
+  // 10. ADD OR EDIT A TIME SLOT
+  // ==========================================
+
+  availabilityDate.min = dateToString(today);
+  availabilityDate.value = selectedDate;
+
+  availabilityForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const date = availabilityDate.value;
+    const start = availabilityStart.value;
+    const end = availabilityEnd.value;
+    const status = availabilityStatus.value;
+    const priceType = availabilityPrice.value;
+
+    if (!date || !start || !end) {
+      showAvailabilityMessage("Complete all required fields.", true);
+      return;
+    }
+
+    if (date < dateToString(today)) {
+      showAvailabilityMessage("Choose today or a future date.", true);
+      return;
+    }
+
+    if (end <= start) {
+      showAvailabilityMessage("End time must be later than start time.", true);
+      return;
+    }
+
+    const id = availabilityId.value;
+
+    saveAvailabilityButton.disabled = true;
+    saveAvailabilityButton.textContent = id ? "Saving..." : "Adding...";
+
+    const slotData = {
+      slot_date: date,
+      start_time: start,
+      end_time: end,
+      status,
+      price_type: priceType
+    };
+
+    let result;
+
+    if (id) {
+      result = await db
+        .from("tutoring_availability")
+        .update(slotData)
+        .eq("id", id);
+    } else {
+      result = await db
+        .from("tutoring_availability")
+        .insert(slotData);
+    }
+
+    saveAvailabilityButton.disabled = false;
+
+    if (result.error) {
+      showAvailabilityMessage(
+        "Could not save time slot: " + result.error.message,
+        true
+      );
+
+      saveAvailabilityButton.textContent = id
+        ? "Save changes"
+        : "Add time slot";
+
+      return;
+    }
+
+    selectedDate = date;
+    displayedMonth = new Date(
+      stringToDate(date).getFullYear(),
+      stringToDate(date).getMonth(),
+      1
+    );
+
+    resetAvailabilityForm();
+
+    showAvailabilityMessage(
+      id ? "Time slot updated successfully!" : "Time slot added successfully!"
+    );
+
+    await loadAvailability();
+  });
+
+  // ==========================================
+  // 11. EDIT OR DELETE EXISTING SLOTS
+  // ==========================================
+
+  selectedDaySlots.addEventListener("click", async event => {
+    const editButton = event.target.closest(".edit-slot");
+    const deleteButton = event.target.closest(".delete-slot");
+
+    if (editButton) {
+      const slot = availability.find(
+        item => item.id === editButton.dataset.id
+      );
+
+      if (!slot) return;
+
+      availabilityId.value = slot.id;
+      availabilityDate.value = slot.slot_date;
+      availabilityStart.value = slot.start_time.slice(0, 5);
+      availabilityEnd.value = slot.end_time.slice(0, 5);
+      availabilityStatus.value = slot.status;
+      availabilityPrice.value = slot.price_type;
+
+      saveAvailabilityButton.textContent = "Save changes";
+      availabilityFormHeading.textContent = "Edit time slot";
+      cancelEditButton.hidden = false;
+
+      showAvailabilityMessage("Edit the information and save your changes.");
+
+      availabilityForm.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+
+      return;
+    }
+
+    if (deleteButton) {
+      const id = deleteButton.dataset.id;
+
+      if (!window.confirm("Are you sure you want to delete this time slot?")) {
+        return;
+      }
+
+      deleteButton.disabled = true;
+      deleteButton.textContent = "Deleting...";
+
+      const { error } = await db
+        .from("tutoring_availability")
+        .delete()
+        .eq("id", id);
+
+      if (error) {
+        showAvailabilityMessage(
+          "Could not delete time slot: " + error.message,
+          true
+        );
+
+        deleteButton.disabled = false;
+        deleteButton.textContent = "Delete";
+        return;
+      }
+
+      if (availabilityId.value === id) {
+        resetAvailabilityForm();
+      }
+
+      showAvailabilityMessage("Time slot deleted.");
+
+      await loadAvailability();
+    }
+  });
+
+  cancelEditButton.addEventListener("click", () => {
+    resetAvailabilityForm();
+    showAvailabilityMessage("Editing cancelled.");
+  });
+
+  // ==========================================
+  // 12. STUDENT QUESTIONS
   // ==========================================
 
   async function loadQuestions() {
@@ -198,7 +601,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         .in("id", studentIds);
 
       if (profileError) {
-        console.error("Could not load student profiles:", profileError);
+        console.error("Profile loading error:", profileError);
       } else {
         profiles = data || [];
       }
@@ -210,10 +613,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       .order("created_at", { ascending: true });
 
     if (answerError) {
-      showMessage(
-        "Questions loaded, but existing answers could not be loaded.",
-        true
-      );
+      showMessage("Questions loaded, but answers could not be loaded.", true);
     }
 
     questionsElement.innerHTML = questions.map(question => {
@@ -244,7 +644,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             · ${new Date(question.created_at).toLocaleString()}
           </div>
 
-          <span class="admin-status">
+          <span class="status-pill status-available">
             ${escapeHTML(question.status || "pending")}
           </span>
 
@@ -269,9 +669,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               required
             ></textarea>
 
-            <button type="submit" class="button primary">
-              Send Answer
-            </button>
+            <button type="submit">Send Answer</button>
           </form>
         </article>
       `;
@@ -334,277 +732,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 6. LOAD AVAILABILITY
-  // ==========================================
-
-  async function loadAvailability() {
-    availabilityList.textContent = "Loading availability...";
-    showAvailabilityMessage("");
-
-    const { data, error } = await db
-      .from("tutoring_availability")
-      .select("*")
-      .order("slot_date", { ascending: true })
-      .order("start_time", { ascending: true });
-
-    if (error) {
-      availabilityList.textContent = "Could not load availability.";
-      showAvailabilityMessage(error.message, true);
-      return;
-    }
-
-    if (!data || data.length === 0) {
-      availabilityList.innerHTML =
-        '<div class="admin-empty">No availability has been added yet.</div>';
-      return;
-    }
-
-    availabilityList.innerHTML = data.map(slot => {
-      const statusLabel = {
-        available: "Available",
-        unavailable: "Unavailable / Blocked",
-        booked: "Booked"
-      }[slot.status] || slot.status;
-
-      const priceLabel = slot.price_type === "happy_hour"
-        ? "Happy Hour pricing"
-        : "Regular pricing";
-
-      return `
-        <article class="availability-item"
-          data-availability-id="${escapeHTML(slot.id)}">
-
-          <h3>${escapeHTML(formatDate(slot.slot_date))}</h3>
-
-          <p>
-            <strong>Time:</strong>
-            ${escapeHTML(formatTime(slot.start_time))}
-            – ${escapeHTML(formatTime(slot.end_time))}
-          </p>
-
-          <p>
-            <strong>Status:</strong>
-            <span class="admin-status">${escapeHTML(statusLabel)}</span>
-          </p>
-
-          <p>
-            <strong>Pricing:</strong>
-            ${escapeHTML(priceLabel)}
-          </p>
-
-          <div class="availability-actions">
-            <button
-              type="button"
-              class="button secondary edit-availability"
-              data-id="${escapeHTML(slot.id)}">
-              Edit
-            </button>
-
-            <button
-              type="button"
-              class="button danger delete-availability"
-              data-id="${escapeHTML(slot.id)}">
-              Delete
-            </button>
-          </div>
-        </article>
-      `;
-    }).join("");
-  }
-
-  // ==========================================
-  // 7. ADD OR EDIT AVAILABILITY
-  // ==========================================
-
-  availabilityDate.min = getLocalDateString();
-
-  availabilityForm.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const date = availabilityDate.value;
-    const start = availabilityStart.value;
-    const end = availabilityEnd.value;
-    const status = availabilityStatus.value;
-    const priceType = availabilityPrice.value;
-
-    if (!date || !start || !end) {
-      showAvailabilityMessage(
-        "Please complete the date and both times.",
-        true
-      );
-      return;
-    }
-
-    if (date < getLocalDateString()) {
-      showAvailabilityMessage(
-        "Please choose today or a future date.",
-        true
-      );
-      return;
-    }
-
-    if (end <= start) {
-      showAvailabilityMessage(
-        "The end time must be later than the start time.",
-        true
-      );
-      return;
-    }
-
-    const submitButton = availabilityForm.querySelector(
-      'button[type="submit"]'
-    );
-
-    submitButton.disabled = true;
-    submitButton.textContent = editingAvailabilityId
-      ? "Saving Changes..."
-      : "Adding...";
-
-    const slotData = {
-      slot_date: date,
-      start_time: start,
-      end_time: end,
-      status,
-      price_type: priceType
-    };
-
-    let result;
-
-    if (editingAvailabilityId) {
-      result = await db
-        .from("tutoring_availability")
-        .update(slotData)
-        .eq("id", editingAvailabilityId);
-    } else {
-      result = await db
-        .from("tutoring_availability")
-        .insert(slotData);
-    }
-
-    if (result.error) {
-      showAvailabilityMessage(
-        "Could not save availability: " + result.error.message,
-        true
-      );
-
-      submitButton.disabled = false;
-      submitButton.textContent = editingAvailabilityId
-        ? "Save Changes"
-        : "Add Availability";
-
-      return;
-    }
-
-    showAvailabilityMessage(
-      editingAvailabilityId
-        ? "Availability updated successfully!"
-        : "Availability added successfully!"
-    );
-
-    resetAvailabilityForm();
-    await loadAvailability();
-  });
-
-  // ==========================================
-  // 8. EDIT AND DELETE AVAILABILITY
-  // ==========================================
-
-  availabilityList.addEventListener("click", async event => {
-    const editButton = event.target.closest(".edit-availability");
-    const deleteButton = event.target.closest(".delete-availability");
-
-    if (editButton) {
-      const slotId = editButton.dataset.id;
-
-      const { data: slot, error } = await db
-        .from("tutoring_availability")
-        .select("*")
-        .eq("id", slotId)
-        .single();
-
-      if (error || !slot) {
-        showAvailabilityMessage(
-          "Could not load this availability entry.",
-          true
-        );
-        return;
-      }
-
-      editingAvailabilityId = slot.id;
-
-      availabilityDate.value = slot.slot_date;
-      availabilityStart.value = slot.start_time.slice(0, 5);
-      availabilityEnd.value = slot.end_time.slice(0, 5);
-      availabilityStatus.value = slot.status;
-      availabilityPrice.value = slot.price_type;
-
-      availabilityDate.min = getLocalDateString();
-
-      availabilityForm.querySelector('button[type="submit"]').textContent =
-        "Save Changes";
-
-      showAvailabilityMessage(
-        "Editing availability. Change the fields above and save."
-      );
-
-      availabilityForm.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-      });
-
-      return;
-    }
-
-    if (deleteButton) {
-      const slotId = deleteButton.dataset.id;
-
-      if (!window.confirm("Delete this availability entry?")) {
-        return;
-      }
-
-      deleteButton.disabled = true;
-      deleteButton.textContent = "Deleting...";
-
-      const { error } = await db
-        .from("tutoring_availability")
-        .delete()
-        .eq("id", slotId);
-
-      if (error) {
-        showAvailabilityMessage(
-          "Could not delete availability: " + error.message,
-          true
-        );
-
-        deleteButton.disabled = false;
-        deleteButton.textContent = "Delete";
-        return;
-      }
-
-      if (editingAvailabilityId === slotId) {
-        resetAvailabilityForm();
-      }
-
-      showAvailabilityMessage("Availability deleted successfully.");
-
-      await loadAvailability();
-    }
-  });
-
-  // ==========================================
-  // 9. REFRESH BUTTONS
+  // 13. REFRESH AND LOGOUT
   // ==========================================
 
   refreshButton.addEventListener("click", loadQuestions);
-
-  refreshAvailabilityButton.addEventListener(
-    "click",
-    loadAvailability
-  );
-
-  // ==========================================
-  // 10. LOG OUT
-  // ==========================================
 
   logoutButton.addEventListener("click", async () => {
     await db.auth.signOut();
@@ -612,7 +743,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 11. START DASHBOARD
+  // 14. START DASHBOARD
   // ==========================================
 
   try {
@@ -625,16 +756,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       ]);
     }
   } catch (error) {
-    console.error("Admin dashboard initialization failed:", error);
+    console.error("Dashboard initialization failed:", error);
 
-    showMessage(
-      "The dashboard encountered an error: " + error.message,
-      true
-    );
-
-    showAvailabilityMessage(
-      "The dashboard encountered an error: " + error.message,
-      true
-    );
+    showMessage("Dashboard error: " + error.message, true);
+    showAvailabilityMessage("Dashboard error: " + error.message, true);
   }
 });
