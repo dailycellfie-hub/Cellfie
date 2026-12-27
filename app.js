@@ -957,6 +957,50 @@ document.addEventListener("DOMContentLoaded", () => {
   // 19. BOOKINGS AND STUDENT ACTIVITY
   // ==================================================
 
+  function getBookingStatus(status) {
+    const normalized = String(status || "pending").toLowerCase();
+
+    const statuses = {
+      pending: {
+        label: "Pending review",
+        message: "Your request is waiting for the admin to review it.",
+        color: "#9a6700",
+        background: "#fff4cc"
+      },
+      approved: {
+        label: "Approved",
+        message: "Your tutoring session has been approved!",
+        color: "#18733b",
+        background: "#e3f5e9"
+      },
+      confirmed: {
+        label: "Approved",
+        message: "Your tutoring session has been approved!",
+        color: "#18733b",
+        background: "#e3f5e9"
+      },
+      declined: {
+        label: "Declined",
+        message: "Your request was declined. You can submit another request for a different time.",
+        color: "#b42318",
+        background: "#fde8e7"
+      },
+      cancelled: {
+        label: "Cancelled",
+        message: "This booking has been cancelled.",
+        color: "#666666",
+        background: "#eeeeee"
+      }
+    };
+
+    return statuses[normalized] || {
+      label: normalized,
+      message: "Booking status updated.",
+      color: "#555555",
+      background: "#eeeeee"
+    };
+  }
+
   async function loadBookingHistory() {
     if (!db || !currentUser) return;
 
@@ -964,49 +1008,123 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!container) return;
 
-    const { data, error } = await db
-      .from("bookings")
-      .select(`
-        id,
-        session_date,
-        session_time,
-        duration_minutes,
-        topic,
-        status,
-        created_at
-      `)
-      .eq("student_id", currentUser.id)
-      .order("created_at", { ascending: false })
-      .limit(20);
+    try {
+      const { data, error } = await db
+        .from("bookings")
+        .select(`
+          id,
+          session_date,
+          session_time,
+          duration_minutes,
+          topic,
+          status,
+          created_at
+        `)
+        .eq("student_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
 
-    if (error) {
-      showError(error, "Booking history error");
-      container.textContent = "Could not load booking history.";
-      return;
-    }
+      if (error) throw error;
 
-    if (!data?.length) {
-      container.innerHTML =
-        "<h4>Tutoring bookings</h4><p>You do not have any booking requests yet.</p>";
-      return;
-    }
+      const bookings = data || [];
 
-    container.innerHTML = `
-      <h4>Tutoring bookings</h4>
-      ${data.map(booking => `
-        <article class="challenge-explanation">
-          <strong>${escapeHtml(booking.topic || "Tutoring session")}</strong>
-          <p>
-            ${escapeHtml(formatDate(booking.session_date))}
-            · ${escapeHtml(formatTime(booking.session_time))}
+      if (!bookings.length) {
+        container.innerHTML = `
+          <div class="booking-history-heading">
+            <h4>Your Tutoring Booking History</h4>
+            <button type="button" id="refreshStudentBookings">
+              Refresh history
+            </button>
+          </div>
+          <p>You have not submitted any tutoring requests yet.</p>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="booking-history-heading">
+            <h4>Your Tutoring Booking History</h4>
+            <button type="button" id="refreshStudentBookings">
+              Refresh history
+            </button>
+          </div>
+
+          <p class="small-note">
+            Review the sessions you requested and see whether they have been approved.
           </p>
-          <p>
-            ${escapeHtml(booking.duration_minutes)} minutes
-            · Status: ${escapeHtml(booking.status)}
-          </p>
-        </article>
-      `).join("")}
-    `;
+
+          ${bookings.map(booking => {
+            const status = getBookingStatus(booking.status);
+
+            return `
+              <article class="challenge-explanation"
+                style="margin-bottom: 14px;">
+
+                <strong>
+                  ${escapeHtml(booking.topic || "Tutoring session")}
+                </strong>
+
+                <p>
+                  <strong>Requested date:</strong>
+                  ${escapeHtml(formatDate(booking.session_date))}
+                </p>
+
+                <p>
+                  <strong>Requested time:</strong>
+                  ${escapeHtml(formatTime(booking.session_time))}
+                </p>
+
+                <p>
+                  <strong>Session length:</strong>
+                  ${escapeHtml(booking.duration_minutes)} minutes
+                </p>
+
+                <div style="
+                  display: inline-block;
+                  padding: 7px 12px;
+                  border-radius: 8px;
+                  margin: 5px 0;
+                  color: ${status.color};
+                  background: ${status.background};
+                  font-weight: 700;
+                ">
+                  ${escapeHtml(status.label)}
+                </div>
+
+                <p>
+                  ${escapeHtml(status.message)}
+                </p>
+
+                <p class="small-note">
+                  Request submitted:
+                  ${escapeHtml(formatDate(booking.created_at))}
+                </p>
+
+              </article>
+            `;
+          }).join("")}
+        `;
+      }
+
+      $("refreshStudentBookings")?.addEventListener(
+        "click",
+        loadBookingHistory
+      );
+
+    } catch (error) {
+      console.error("Booking history error:", error);
+
+      container.innerHTML = `
+        <h4>Your Tutoring Booking History</h4>
+        <p>Could not load your booking history.</p>
+        <button type="button" id="refreshStudentBookings">
+          Try again
+        </button>
+      `;
+
+      $("refreshStudentBookings")?.addEventListener(
+        "click",
+        loadBookingHistory
+      );
+    }
   }
 
   async function loadDashboardActivity() {
@@ -1130,8 +1248,6 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
-        // Offer start times every 30 minutes.
-        // The entire selected session must fit inside the window.
         for (
           let time = start;
           time + duration <= end;
@@ -1139,8 +1255,6 @@ document.addEventListener("DOMContentLoaded", () => {
         ) {
           const timeValue = minutesToTime(time);
 
-          // If overlapping windows exist, preserve Happy Hour
-          // only when at least one matching window marks it.
           const existing = availableTimes.get(timeValue);
 
           const isHappyHour =
@@ -1294,8 +1408,6 @@ document.addEventListener("DOMContentLoaded", () => {
         true
       );
 
-      // Refresh the list in case another student reserved
-      // the selected time before this request was submitted.
       await loadAvailableBookingTimes();
 
     } finally {
@@ -1383,7 +1495,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 26. INITIALIZE APPLICATION
+  // 26. AUTOMATIC BOOKING HISTORY REFRESH
+  // ==================================================
+
+  setInterval(() => {
+    if (
+      currentUser &&
+      document.visibilityState === "visible" &&
+      $("accountDashboard") &&
+      !$("accountDashboard").hidden
+    ) {
+      loadBookingHistory();
+    }
+  }, 30000);
+
+  // ==================================================
+  // 27. INITIALIZE APPLICATION
   // ==================================================
 
   if (!db) {
