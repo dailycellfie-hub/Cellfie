@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -35,7 +35,6 @@
 
 <main id="home">
 
-  <!-- HERO -->
   <section class="section hero">
     <div class="hero-copy">
       <p class="eyebrow">YOUR BIOLOGY STUDY SPACE</p>
@@ -54,7 +53,6 @@
     </div>
   </section>
 
-  <!-- FEATURES -->
   <section class="section feature-strip">
     <article>
       <span>📚</span>
@@ -73,12 +71,11 @@
     </article>
   </section>
 
-  <!-- STUDY LIBRARY -->
   <section class="section" id="study">
     <div class="section-heading">
       <p class="eyebrow">THE STUDY LIBRARY</p>
       <h2>Find your next study topic</h2>
-      <p>Search the library or filter by subject. Add your Google Docs links to the resource buttons when they are ready.</p>
+      <p>Search the library or filter by subject.</p>
     </div>
 
     <div class="library-tools">
@@ -94,6 +91,7 @@
     </div>
 
     <div class="resource-grid" id="resourceGrid">
+
       <article class="resource-card" data-category="cells">
         <span class="resource-icon">🔬</span>
         <p class="card-kicker">CELL BIOLOGY</p>
@@ -135,4 +133,299 @@
         <p class="card-kicker">ENERGY</p>
         <h3>Cellular Respiration</h3>
         <p>Study how cells transfer energy from glucose into ATP.</p>
-        <a class="text-link resource-link" data-resource-id="respiration" href="#">Open
+        <a class="text-link resource-link" data-resource-id="respiration" href="#">Open study guide →</a>
+        <button class="text-button save-resource-button" data-resource-id="respiration" type="button">♡ Save resource</button>
+      </article>
+
+      <article class="resource-card" data-category="evolution">
+        <span class="resource-icon">🦋</span>
+        <p class="card-kicker">EVOLUTION</p>
+        <h3>Evolution</h3>
+        <p>Explore natural selection, adaptation, evidence, and evolutionary relationships.</p>
+        <a class="text-link resource-link" data-resource-id="evolution" href="#">Open study guide →</a>
+        <button class="text-button save-resource-button" data-resource-id="evolution" type="button">♡ Save resource</button>
+      </article>
+
+      <article class="resource-card" data-category="ecology">
+        <span class="resource-icon">🌎</span>
+        <p class="card-kicker">ECOLOGY</p>
+        <h3>Ecology</h3>
+        <p>Review ecosystems, energy flow, food webs, and population interactions.</p>
+        <a class="text-link resource-link" data-resource-id="ecology" href="#">Open study guide →</a>
+        <button class="text-button save-resource-button" data-resource-id="ecology" type="button">♡ Save resource</button>
+      </article>
+
+      <article class="resource-card" data-category="other">
+        <span class="resource-icon">📝</span>
+        <p class="card-kicker">STUDY SKILLS</p>
+        <h3>Scientific Process</h3>
+        <p>Practice variables, experimental design, data, and scientific reasoning.</p>
+        <a class="text-link resource-link" data-resource-id="scientific-process" href="#">Open study guide →</a>
+        <button class="text-button save-resource-button" data-resource-id="scientific-process" type="button">♡ Save resource</button>
+      </article>
+
+      <article class="resource-card" data-category="other">
+        <span class="resource-icon">💧</span>
+        <p class="card-kicker">CHEMISTRY OF LIFE</p>
+        <h3>Organic Molecules &amp; Water</h3>
+        <p>Explore water properties and the major biological macromolecules.</p>
+        <a class="text-link resource-link" data-resource-id="organic-molecules" href="#">Open study guide →</a>
+        <button class="text-button save-resource-button" data-resource-id="organic-molecules" type="button">♡ Save resource</button>
+      </article>
+
+      <article class="resource-card" data-category="genetics">
+        <span class="resource-icon">🧪</span>
+        <p class="card-kicker">GENETICS</p>
+        <h3>Genetics</h3>
+        <p>Practice inheritance patterns, Punnett squares, and genetic variation.</p>
+        <a class="text-link resource-link" data-resource-id="genetics-review" href="#">Open study guide →</a>
+        <button class="text-button save-resource-button" data-resource-id="genetics-review" type="button">♡ Save resource</button>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="section" id="questions">
+    <div class="section-heading">
+      <p class="eyebrow">STUDENT Q&amp;A</p>
+      <h2>Have a biology question?</h2>
+      <p>Send a private question and receive a personal response.</p>
+    </div>
+
+    <div class="content-card">
+      <form id="questionForm">
+        <label for="questionTopic">Topic</label>
+        <input id="questionTopic" name="topic" type="text" placeholder="Example: Cellular respiration" required>
+
+        <label for="studentQuestion">Your question</label>
+        <textarea id="studentQuestion" name="question" rows="5" placeholder="Type your biology question here..." required></textarea>
+
+        <button class="button primary" type="submit">Submit question</button>
+        <p id="questionMessage" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="section" id="tutoring">
+    <div class="section-heading">
+      <p class="eyebrow">ONE-ON-ONE SUPPORT</p>
+      <h2>Biology tutoring</h2>
+      <p>Request a tutoring session for extra help with the topics you're learning.</p>
+    </div>
+
+    <div class="content-card">
+      <h3>Request a session</h3>
+      <form id="tutoringForm">
+        <label for="tutoringGrade">Grade</label>
+        <select id="tutoringGrade" name="grade" required>
+          <option value="">Select your grade</option>
+          <option value="6">6th grade</option>
+          <option value="7">7th grade</option>
+          <option value="8">8th grade</option>
+          <option value="9">9th grade</option>
+          <option value="10">10th grade</option>
+          <option value="11">11th grade</option>
+          <option value="12">12th grade</option>
+          <option value="College">College</option>
+        </select>
+
+        <label for="tutoringTopic">What would you like help with?</label>
+        <input id="tutoringTopic" name="topic" type="text" placeholder="Example: Genetics" required>
+
+        <label for="tutoringDate">Preferred date</label>
+        <input id="tutoringDate" name="date" type="date" required>
+
+        <label for="tutoringTime">Available time</label>
+        <select id="tutoringTime" name="time" required>
+          <option value="">Choose a date first</option>
+        </select>
+
+        <label for="tutoringDuration">Session length</label>
+        <select id="tutoringDuration" name="duration" required>
+          <option value="60">60 minutes</option>
+          <option value="90">90 minutes</option>
+        </select>
+
+        <label for="tutoringNotes">Additional notes (optional)</label>
+        <textarea id="tutoringNotes" name="notes" rows="3" placeholder="Anything else that would help us prepare?"></textarea>
+
+        <button class="button primary" type="submit">Request tutoring</button>
+        <p id="tutoringMessage" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="section" id="challenges">
+    <div class="section-heading">
+      <p class="eyebrow">WEEKLY PRACTICE</p>
+      <h2>Biology challenges</h2>
+      <p>Build your understanding with a weekly biology challenge.</p>
+    </div>
+    <div class="content-card">
+      <span class="resource-icon">🧠</span>
+      <h3>This week's challenge</h3>
+      <p>Test your biology knowledge and see how you progress over time.</p>
+      <div id="weeklyChallenge">
+        <p>Sign in to view available challenges.</p>
+      </div>
+      <div id="challengeMessage" role="status" aria-live="polite"></div>
+      <div id="leaderboard"></div>
+    </div>
+  </section>
+
+  <section class="section" id="rewards">
+    <div class="section-heading">
+      <p class="eyebrow">LITTLE EXTRAS</p>
+      <h2>Cellfie rewards</h2>
+      <p>Collect badges and celebrate your learning milestones.</p>
+    </div>
+    <div class="content-card">
+      <span class="resource-icon">🎁</span>
+      <h3>Your rewards</h3>
+      <p>Sign in to see your badges and available birthday reward.</p>
+      <div id="rewardsContent"></div>
+      <div id="birthdayReward"></div>
+    </div>
+  </section>
+
+  <section class="section" id="accounts">
+    <div class="section-heading">
+      <p class="eyebrow">YOUR CELLFIE ACCOUNT</p>
+      <h2>Student account</h2>
+      <p>Create an account or sign in to save resources and manage your biology learning.</p>
+    </div>
+
+    <div class="account-grid">
+      <div class="content-card" id="signupSection">
+        <h3>Create an account</h3>
+        <form id="signupForm">
+          <label for="signupName">Display name</label>
+          <input id="signupName" name="displayName" type="text" placeholder="Your name" required>
+
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" name="email" type="email" placeholder="you@example.com" required>
+
+          <label for="signupPassword">Password</label>
+          <input id="signupPassword" name="password" type="password" minlength="6" required>
+
+          <label for="signupGrade">Grade</label>
+          <select id="signupGrade" name="grade" required>
+            <option value="">Select grade</option>
+            <option value="6">6th grade</option>
+            <option value="7">7th grade</option>
+            <option value="8">8th grade</option>
+            <option value="9">9th grade</option>
+            <option value="10">10th grade</option>
+            <option value="11">11th grade</option>
+            <option value="12">12th grade</option>
+            <option value="College">College</option>
+          </select>
+
+          <label for="signupBirthday">Birthday</label>
+          <input id="signupBirthday" name="birthday" type="date">
+
+          <button class="button primary" type="submit">Create account</button>
+          <p id="signupMessage" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+
+      <div class="content-card" id="loginSection">
+        <h3>Welcome back</h3>
+        <form id="loginForm">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" name="email" type="email" placeholder="you@example.com" required>
+
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" name="password" type="password" required>
+
+          <button class="button primary" type="submit">Log in</button>
+          <p id="loginMessage" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="studentDashboard">
+    <div class="section-heading">
+      <p class="eyebrow">YOUR LEARNING SPACE</p>
+      <h2>Student dashboard</h2>
+      <p>Keep track of your resources, questions, tutoring, and progress.</p>
+    </div>
+
+    <div class="dashboard-tabs" role="tablist" aria-label="Student dashboard">
+      <button type="button" class="dashboard-tab active" data-tab="overview">Overview</button>
+      <button type="button" class="dashboard-tab" data-tab="saved">Saved Resources</button>
+      <button type="button" class="dashboard-tab" data-tab="activity">Activity</button>
+      <button type="button" class="dashboard-tab" data-tab="profile">Profile</button>
+    </div>
+
+    <section class="dashboard-panel active" id="overviewPanel">
+      <div class="content-card">
+        <h3>Welcome to your dashboard!</h3>
+        <p>Here's a snapshot of your Cellfie activity.</p>
+        <div class="dashboard-stats" id="dashboardStats"></div>
+        <div id="studentBadges"></div>
+      </div>
+
+      <div class="content-card">
+        <h3>My tutoring bookings</h3>
+        <p>Review the status of your tutoring requests.</p>
+        <div id="bookingHistory">
+          <p>Your tutoring history will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="dashboard-panel" id="savedPanel" hidden>
+      <div class="content-card">
+        <h3>Saved resources</h3>
+        <p>Your saved biology study guides appear here.</p>
+        <div id="savedResourcesList"></div>
+      </div>
+    </section>
+
+    <section class="dashboard-panel" id="activityPanel" hidden>
+      <div class="content-card">
+        <h3>My questions and answers</h3>
+        <p>Review the biology questions you've submitted and the responses you've received.</p>
+        <div id="questionHistory">
+          <p>Your question history will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="dashboard-panel" id="profilePanel" hidden>
+      <div class="content-card">
+        <h3>My profile</h3>
+        <div id="profileInformation">
+          <p>Your account information will appear here.</p>
+        </div>
+        <button class="button secondary" id="logoutButton" type="button">Log out</button>
+      </div>
+    </section>
+  </section>
+
+  <section class="section" id="about">
+    <div class="section-heading">
+      <p class="eyebrow">ABOUT CELLFIE</p>
+      <h2>Making biology easier to understand</h2>
+      <p>Cellfie is a student-friendly biology learning space built to make science more approachable through study resources, personal support, and practice.</p>
+    </div>
+    <div class="content-card">
+      <h3>Questions or feedback?</h3>
+      <p>Contact us at <a href="mailto:dailycellfie@gmail.com">dailycellfie@gmail.com</a>.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <a class="brand" href="#home">
+    <span class="brand-mark">✿</span>
+    <span>cellfie</span>
+  </a>
+  <p>Biology made easier. © 2026 Cellfie.</p>
+</footer>
+
+</body>
+</html>
