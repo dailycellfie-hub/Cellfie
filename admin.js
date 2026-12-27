@@ -45,6 +45,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   const bookingAdminMessage = document.getElementById("bookingAdminMessage");
   const refreshBookingsButton = document.getElementById("refreshBookings");
 
+  // Challenge elements
+  const challengesList = document.getElementById("adminChallengesList");
+  const challengeMessage = document.getElementById("challengeAdminMessage");
+  const refreshChallengesButton = document.getElementById("refreshChallenges");
+
+  const challengeForm = document.getElementById("challengeForm");
+  const challengeFormHeading = document.getElementById("challengeFormHeading");
+  const challengeId = document.getElementById("challengeId");
+  const challengeTitle = document.getElementById("challengeTitle");
+  const challengeDescription = document.getElementById("challengeDescription");
+  const challengeWeekStart = document.getElementById("challengeWeekStart");
+  const challengeWeekEnd = document.getElementById("challengeWeekEnd");
+  const challengeQuestionsEditor = document.getElementById("challengeQuestionsEditor");
+
+  const cancelChallengeEditButton = document.getElementById("cancelChallengeEdit");
+  const saveChallengeDraftButton = document.getElementById("saveChallengeDraftButton");
+  const publishChallengeButton = document.getElementById("publishChallengeButton");
+
   // ==========================================
   // 3. STATE
   // ==========================================
@@ -118,6 +136,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     bookingAdminMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
+  function showChallengeMessage(message, isError = false) {
+    challengeMessage.textContent = message;
+    challengeMessage.style.color = isError ? "#b42318" : "#39734a";
+  }
+
   function resetAvailabilityForm() {
     availabilityForm.reset();
     availabilityId.value = "";
@@ -135,7 +158,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     return "status-pending";
   }
 
-  // Give a database request a maximum waiting time.
   function withTimeout(promise, label, milliseconds = 12000) {
     let timer;
 
@@ -163,6 +185,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       questionsElement.textContent = "Login required.";
       calendarGrid.textContent = "Login required.";
       bookingsList.textContent = "Login required.";
+      challengesList.textContent = "Login required.";
       return false;
     }
 
@@ -177,6 +200,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       questionsElement.textContent = "Administrator permissions required.";
       calendarGrid.textContent = "Administrator permissions required.";
       bookingsList.textContent = "Administrator permissions required.";
+      challengesList.textContent = "Administrator permissions required.";
       return false;
     }
 
@@ -789,7 +813,592 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 14. REFRESH AND LOGOUT
+  // 14. WEEKLY BIOLOGY CHALLENGES
+  // ==========================================
+
+  // Build the ten question cards.
+  function buildChallengeQuestionEditor() {
+    challengeQuestionsEditor.innerHTML = "";
+
+    for (let number = 1; number <= 10; number++) {
+      const card = document.createElement("div");
+      card.className = "challenge-question-card";
+      card.dataset.questionNumber = String(number);
+
+      card.innerHTML = `
+        <h4>Question ${number}</h4>
+
+        <div>
+          <label for="challengePrompt${number}">Question prompt</label>
+          <textarea
+            id="challengePrompt${number}"
+            name="prompt"
+            required
+            placeholder="Write question ${number} here..."
+          ></textarea>
+        </div>
+
+        <div class="challenge-options-grid">
+          <div>
+            <label for="challengeOptionA${number}">Option A</label>
+            <input
+              id="challengeOptionA${number}"
+              name="option_a"
+              type="text"
+              required
+              placeholder="Answer choice A"
+            >
+          </div>
+
+          <div>
+            <label for="challengeOptionB${number}">Option B</label>
+            <input
+              id="challengeOptionB${number}"
+              name="option_b"
+              type="text"
+              required
+              placeholder="Answer choice B"
+            >
+          </div>
+
+          <div>
+            <label for="challengeOptionC${number}">Option C</label>
+            <input
+              id="challengeOptionC${number}"
+              name="option_c"
+              type="text"
+              required
+              placeholder="Answer choice C"
+            >
+          </div>
+
+          <div>
+            <label for="challengeOptionD${number}">Option D</label>
+            <input
+              id="challengeOptionD${number}"
+              name="option_d"
+              type="text"
+              required
+              placeholder="Answer choice D"
+            >
+          </div>
+        </div>
+
+        <div>
+          <label for="challengeCorrect${number}">Correct answer</label>
+          <select
+            id="challengeCorrect${number}"
+            name="correct_option"
+            required
+          >
+            <option value="">Choose the correct answer</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="challengeExplanation${number}">Explanation (optional)</label>
+          <textarea
+            id="challengeExplanation${number}"
+            name="explanation"
+            placeholder="Explain why this answer is correct..."
+          ></textarea>
+        </div>
+      `;
+
+      challengeQuestionsEditor.appendChild(card);
+    }
+  }
+
+  function getChallengeQuestionData() {
+    const cards = [
+      ...challengeQuestionsEditor.querySelectorAll(".challenge-question-card")
+    ];
+
+    if (cards.length !== 10) {
+      throw new Error("The challenge must contain exactly 10 questions.");
+    }
+
+    return cards.map((card, index) => {
+      const value = name => card.querySelector(`[name="${name}"]`).value.trim();
+
+      const question = {
+        question_order: index + 1,
+        prompt: value("prompt"),
+        option_a: value("option_a"),
+        option_b: value("option_b"),
+        option_c: value("option_c"),
+        option_d: value("option_d"),
+        correct_option: value("correct_option"),
+        explanation: value("explanation")
+      };
+
+      if (
+        !question.prompt ||
+        !question.option_a ||
+        !question.option_b ||
+        !question.option_c ||
+        !question.option_d ||
+        !["A", "B", "C", "D"].includes(question.correct_option)
+      ) {
+        throw new Error(`Please complete all required fields for Question ${index + 1}.`);
+      }
+
+      return question;
+    });
+  }
+
+  function fillChallengeQuestionEditor(questions, answerKeys) {
+    buildChallengeQuestionEditor();
+
+    for (const question of questions) {
+      const number = question.question_order;
+      const card = challengeQuestionsEditor.querySelector(
+        `[data-question-number="${number}"]`
+      );
+
+      if (!card) continue;
+
+      const answerKey = answerKeys.find(
+        item => item.question_id === question.id
+      );
+
+      card.querySelector('[name="prompt"]').value = question.prompt || "";
+      card.querySelector('[name="option_a"]').value = question.option_a || "";
+      card.querySelector('[name="option_b"]').value = question.option_b || "";
+      card.querySelector('[name="option_c"]').value = question.option_c || "";
+      card.querySelector('[name="option_d"]').value = question.option_d || "";
+      card.querySelector('[name="correct_option"]').value =
+        answerKey?.correct_option || "";
+      card.querySelector('[name="explanation"]').value =
+        answerKey?.explanation || "";
+    }
+  }
+
+  function getDefaultChallengeDates() {
+    const current = new Date();
+    const monday = new Date(
+      current.getFullYear(),
+      current.getMonth(),
+      current.getDate()
+    );
+
+    const day = monday.getDay();
+    const difference = day === 0 ? -6 : 1 - day;
+
+    monday.setDate(monday.getDate() + difference);
+
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+
+    return {
+      start: dateToString(monday),
+      end: dateToString(sunday)
+    };
+  }
+
+  function resetChallengeForm() {
+    challengeForm.reset();
+    challengeId.value = "";
+    challengeFormHeading.textContent = "Create a New Challenge";
+
+    const dates = getDefaultChallengeDates();
+    challengeWeekStart.value = dates.start;
+    challengeWeekEnd.value = dates.end;
+
+    cancelChallengeEditButton.hidden = true;
+    saveChallengeDraftButton.disabled = false;
+    publishChallengeButton.disabled = false;
+    saveChallengeDraftButton.textContent = "Save as Draft";
+    publishChallengeButton.textContent = "Publish Challenge";
+
+    buildChallengeQuestionEditor();
+  }
+
+  async function loadChallenges() {
+    challengesList.textContent = "Loading challenges...";
+    showChallengeMessage("");
+
+    const { data, error } = await db
+      .from("challenges")
+      .select("id, title, description, week_start, week_end, status, created_at")
+      .order("week_start", { ascending: false });
+
+    if (error) {
+      console.error("Challenge loading error:", error);
+      challengesList.textContent = "Could not load challenges.";
+      showChallengeMessage("Could not load challenges: " + error.message, true);
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      challengesList.innerHTML =
+        '<div class="admin-empty">No challenges have been created yet. Use the form below to create your first challenge.</div>';
+      return;
+    }
+
+    challengesList.innerHTML = data.map(challenge => {
+      const status = String(challenge.status || "draft").toLowerCase();
+
+      const statusStyle = {
+        draft: "status-draft",
+        published: "status-published",
+        archived: "status-archived"
+      }[status] || "status-draft";
+
+      return `
+        <article class="challenge-card">
+          <h3>${escapeHTML(challenge.title)}</h3>
+
+          <p>
+            <span class="status-pill ${statusStyle}">
+              ${escapeHTML(status)}
+            </span>
+          </p>
+
+          <p>${escapeHTML(challenge.description || "No description provided.")}</p>
+
+          <p>
+            <strong>Start:</strong> ${escapeHTML(formatDate(challenge.week_start))}
+          </p>
+
+          <p>
+            <strong>End:</strong> ${escapeHTML(formatDate(challenge.week_end))}
+          </p>
+
+          <div class="challenge-card-actions">
+            <button
+              type="button"
+              class="secondary edit-challenge"
+              data-id="${escapeHTML(challenge.id)}"
+            >
+              Edit
+            </button>
+
+            ${
+              status !== "archived"
+                ? `
+                  <button
+                    type="button"
+                    class="danger archive-challenge"
+                    data-id="${escapeHTML(challenge.id)}"
+                  >
+                    Archive
+                  </button>
+                `
+                : ""
+            }
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  async function editChallenge(id) {
+    showChallengeMessage("Loading challenge...");
+
+    const { data: challenge, error: challengeError } = await db
+      .from("challenges")
+      .select("id, title, description, week_start, week_end, status")
+      .eq("id", id)
+      .single();
+
+    if (challengeError || !challenge) {
+      showChallengeMessage(
+        "Could not load challenge: " + (challengeError?.message || "Challenge not found."),
+        true
+      );
+      return;
+    }
+
+    const { data: questions, error: questionsError } = await db
+      .from("challenge_questions")
+      .select("id, challenge_id, question_order, prompt, option_a, option_b, option_c, option_d")
+      .eq("challenge_id", id)
+      .order("question_order", { ascending: true });
+
+    if (questionsError) {
+      showChallengeMessage("Could not load challenge questions: " + questionsError.message, true);
+      return;
+    }
+
+    const questionIds = (questions || []).map(question => question.id);
+
+    let answerKeys = [];
+
+    if (questionIds.length > 0) {
+      const { data, error } = await db
+        .from("challenge_answer_keys")
+        .select("question_id, correct_option, explanation")
+        .in("question_id", questionIds);
+
+      if (error) {
+        showChallengeMessage("Could not load correct answers: " + error.message, true);
+        return;
+      }
+
+      answerKeys = data || [];
+    }
+
+    challengeId.value = challenge.id;
+    challengeTitle.value = challenge.title || "";
+    challengeDescription.value = challenge.description || "";
+    challengeWeekStart.value = challenge.week_start;
+    challengeWeekEnd.value = challenge.week_end;
+
+    challengeFormHeading.textContent = "Edit Challenge";
+
+    fillChallengeQuestionEditor(questions || [], answerKeys);
+
+    cancelChallengeEditButton.hidden = false;
+
+    showChallengeMessage("Challenge loaded. Make your changes and save them.");
+
+    challengeForm.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  }
+
+  async function saveChallenge(action) {
+    const title = challengeTitle.value.trim();
+    const description = challengeDescription.value.trim();
+    const weekStart = challengeWeekStart.value;
+    const weekEnd = challengeWeekEnd.value;
+    const existingId = challengeId.value;
+
+    if (!title) {
+      showChallengeMessage("Enter a challenge title.", true);
+      return;
+    }
+
+    if (!weekStart || !weekEnd) {
+      showChallengeMessage("Choose both the start and end dates.", true);
+      return;
+    }
+
+    if (weekEnd < weekStart) {
+      showChallengeMessage("The end date cannot be before the start date.", true);
+      return;
+    }
+
+    let questions;
+
+    try {
+      questions = getChallengeQuestionData();
+    } catch (error) {
+      showChallengeMessage(error.message, true);
+      return;
+    }
+
+    const isPublishing = action === "publish";
+
+    saveChallengeDraftButton.disabled = true;
+    publishChallengeButton.disabled = true;
+
+    saveChallengeDraftButton.textContent = "Saving...";
+    publishChallengeButton.textContent = "Saving...";
+
+    showChallengeMessage("Saving challenge and questions...");
+
+    try {
+      let savedChallengeId = existingId;
+
+      // Always keep the challenge as a draft while its questions are being saved.
+      // Publishing happens only after all ten questions and answer keys are saved.
+
+      const challengeData = {
+        title,
+        description,
+        week_start: weekStart,
+        week_end: weekEnd,
+        status: "draft"
+      };
+
+      if (existingId) {
+        const { error } = await db
+          .from("challenges")
+          .update(challengeData)
+          .eq("id", existingId);
+
+        if (error) throw error;
+
+        // Remove old questions. Their answer keys are removed through the
+        // database foreign-key cascade.
+        const { error: deleteError } = await db
+          .from("challenge_questions")
+          .delete()
+          .eq("challenge_id", existingId);
+
+        if (deleteError) throw deleteError;
+
+      } else {
+        const { data, error } = await db
+          .from("challenges")
+          .insert({
+            ...challengeData,
+            created_by: currentUser.id
+          })
+          .select("id")
+          .single();
+
+        if (error) throw error;
+
+        savedChallengeId = data.id;
+      }
+
+      // Save the ten question records.
+      const questionRows = questions.map(question => ({
+        challenge_id: savedChallengeId,
+        question_order: question.question_order,
+        prompt: question.prompt,
+        option_a: question.option_a,
+        option_b: question.option_b,
+        option_c: question.option_c,
+        option_d: question.option_d
+      }));
+
+      const { data: savedQuestions, error: questionInsertError } = await db
+        .from("challenge_questions")
+        .insert(questionRows)
+        .select("id, question_order");
+
+      if (questionInsertError) throw questionInsertError;
+
+      if (!savedQuestions || savedQuestions.length !== 10) {
+        throw new Error("The database did not save all ten questions.");
+      }
+
+      // Match each answer key to the saved question by question order.
+      const answerKeyRows = questions.map(question => {
+        const savedQuestion = savedQuestions.find(
+          item => item.question_order === question.question_order
+        );
+
+        if (!savedQuestion) {
+          throw new Error(`Could not match the saved question ${question.question_order}.`);
+        }
+
+        return {
+          question_id: savedQuestion.id,
+          correct_option: question.correct_option,
+          explanation: question.explanation
+        };
+      });
+
+      const { error: answerKeyError } = await db
+        .from("challenge_answer_keys")
+        .insert(answerKeyRows);
+
+      if (answerKeyError) throw answerKeyError;
+
+      // Only publish after all ten questions and answer keys were saved.
+      if (isPublishing) {
+        const { error: publishError } = await db
+          .from("challenges")
+          .update({ status: "published" })
+          .eq("id", savedChallengeId);
+
+        if (publishError) throw publishError;
+      }
+
+      showChallengeMessage(
+        isPublishing
+          ? "Challenge published successfully!"
+          : "Challenge saved as a draft successfully!"
+      );
+
+      resetChallengeForm();
+      await loadChallenges();
+
+    } catch (error) {
+      console.error("Challenge save error:", error);
+
+      showChallengeMessage(
+        "Could not completely save the challenge. It has not been published. Details: " +
+        error.message,
+        true
+      );
+
+    } finally {
+      saveChallengeDraftButton.disabled = false;
+      publishChallengeButton.disabled = false;
+
+      saveChallengeDraftButton.textContent = "Save as Draft";
+      publishChallengeButton.textContent = "Publish Challenge";
+    }
+  }
+
+  async function archiveChallenge(id, button) {
+    const confirmed = window.confirm(
+      "Archive this challenge? It will no longer be available as an active challenge."
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "Archiving...";
+
+    const { error } = await db
+      .from("challenges")
+      .update({ status: "archived" })
+      .eq("id", id);
+
+    if (error) {
+      console.error("Challenge archive error:", error);
+      showChallengeMessage("Could not archive challenge: " + error.message, true);
+      button.disabled = false;
+      button.textContent = "Archive";
+      return;
+    }
+
+    showChallengeMessage("Challenge archived.");
+    await loadChallenges();
+  }
+
+  // Challenge list actions.
+  challengesList.addEventListener("click", async event => {
+    const editButton = event.target.closest(".edit-challenge");
+    const archiveButton = event.target.closest(".archive-challenge");
+
+    if (editButton) {
+      await editChallenge(editButton.dataset.id);
+      return;
+    }
+
+    if (archiveButton) {
+      await archiveChallenge(archiveButton.dataset.id, archiveButton);
+    }
+  });
+
+  // Challenge form submission.
+  challengeForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const action = event.submitter?.value || "draft";
+
+    if (!["draft", "publish"].includes(action)) {
+      showChallengeMessage("Choose whether to save or publish the challenge.", true);
+      return;
+    }
+
+    await saveChallenge(action);
+  });
+
+  // Cancel editing and return to a blank form.
+  cancelChallengeEditButton.addEventListener("click", () => {
+    resetChallengeForm();
+    showChallengeMessage("Editing cancelled. The existing challenge was not changed.");
+  });
+
+  // Refresh challenge list.
+  refreshChallengesButton.addEventListener("click", loadChallenges);
+
+  // ==========================================
+  // 15. REFRESH AND LOGOUT
   // ==========================================
 
   refreshButton.addEventListener("click", loadQuestions);
@@ -800,17 +1409,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 15. START DASHBOARD
+  // 16. START DASHBOARD
   // ==========================================
 
   try {
     const allowed = await verifyAdmin();
 
     if (allowed) {
+      resetChallengeForm();
+
       await Promise.all([
         loadQuestions(),
         loadAvailability(),
-        loadBookings()
+        loadBookings(),
+        loadChallenges()
       ]);
     }
   } catch (error) {
@@ -818,5 +1430,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     showMessage("Dashboard error: " + error.message, true);
     showAvailabilityMessage("Dashboard error: " + error.message, true);
     showBookingMessage("Dashboard error: " + error.message, true);
+    showChallengeMessage("Dashboard error: " + error.message, true);
   }
 });
