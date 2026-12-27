@@ -1,4 +1,4 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -282,8 +282,18 @@
           <article><strong id="earnedBadgesCount">0</strong><span>Badges earned</span></article>
           <article><strong>—</strong><span>Challenge rank</span></article>
         </div>
+
         <h4>Your badges</h4>
         <div id="badgeCollection" class="badge-collection">Your earned badges will appear here.</div>
+
+        <!-- BOOKING HISTORY: VISIBLE ON DASHBOARD OVERVIEW -->
+        <div class="booking-history-dashboard">
+          <h4>Your tutoring bookings</h4>
+          <p class="small-note">Check the status of your tutoring requests here. Pending requests are awaiting review.</p>
+          <div id="bookingHistory" aria-live="polite">
+            <p>No tutoring bookings yet.</p>
+          </div>
+        </div>
       </div>
 
       <div data-dashboard-panel="saved" hidden>
@@ -295,10 +305,6 @@
         <div id="questionHistory">
           <h4>Your questions</h4>
           <p>No questions submitted yet.</p>
-        </div>
-        <div id="bookingHistory">
-          <h4>Tutoring bookings</h4>
-          <p>No tutoring bookings yet.</p>
         </div>
       </div>
 
@@ -572,7 +578,6 @@
 
     <div class="admin-grid">
 
-      <!-- RESOURCE MANAGEMENT -->
       <article class="panel admin-card">
         <span class="large-emoji">📚</span>
         <h3>Study resources</h3>
@@ -595,7 +600,6 @@
         </div>
       </article>
 
-      <!-- CHALLENGE MANAGEMENT -->
       <article class="panel admin-card">
         <span class="large-emoji">🏆</span>
         <h3>Weekly challenges</h3>
@@ -623,7 +627,6 @@
         </div>
       </article>
 
-      <!-- QUESTION MANAGEMENT -->
       <article class="panel admin-card">
         <span class="large-emoji">💬</span>
         <h3>Student questions</h3>
@@ -646,7 +649,6 @@
         </div>
       </article>
 
-      <!-- AVAILABILITY MANAGEMENT -->
       <article class="panel admin-card">
         <span class="large-emoji">📅</span>
         <h3>Tutoring availability</h3>
@@ -668,7 +670,6 @@
         </div>
       </article>
 
-      <!-- BOOKING MANAGEMENT -->
       <article class="panel admin-card">
         <span class="large-emoji">🗓️</span>
         <h3>Tutoring bookings</h3>
@@ -687,7 +688,6 @@
         </div>
       </article>
 
-      <!-- REWARD MANAGEMENT -->
       <article class="panel admin-card">
         <span class="large-emoji">🎁</span>
         <h3>Birthday rewards</h3>
@@ -712,7 +712,6 @@
         </div>
       </article>
 
-      <!-- ANNOUNCEMENTS -->
       <article class="panel admin-card">
         <span class="large-emoji">📢</span>
         <h3>Announcements</h3>
@@ -751,5 +750,4 @@
 
 </body>
 </html>
-
-
+```
