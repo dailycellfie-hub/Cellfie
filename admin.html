@@ -12,15 +12,16 @@
       --deep-purple: #57416f;
       --pink: #f4dce9;
       --background: #fcfaff;
-      --white: #ffffff;
+      --white: #fff;
       --text: #40364b;
       --muted: #786f80;
       --border: #e8deef;
+      --green: #dff2e5;
+      --red: #f8e1e1;
+      --gray: #eeeef1;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -35,27 +36,13 @@
       padding: 15px;
     }
 
-    .admin-topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 15px;
-      margin-bottom: 25px;
-    }
-
-    h1, h2, h3 {
-      color: var(--deep-purple);
-    }
-
-    p {
-      line-height: 1.6;
-    }
+    h1, h2, h3 { color: var(--deep-purple); }
+    p { line-height: 1.6; }
 
     button, .button {
       display: inline-block;
-      padding: 11px 18px;
-      border: none;
+      padding: 10px 15px;
+      border: 0;
       border-radius: 9px;
       background: var(--purple);
       color: white;
@@ -65,24 +52,29 @@
       cursor: pointer;
     }
 
-    button:hover, .button:hover {
-      opacity: .88;
-    }
-
-    button:disabled {
-      opacity: .55;
-      cursor: not-allowed;
-    }
+    button:hover, .button:hover { opacity: .88; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
 
     .secondary {
       background: var(--pink);
       color: var(--deep-purple);
     }
 
-    .primary {
-      background: var(--purple);
-      color: white;
+    .danger {
+      background: var(--red);
+      color: #963535;
     }
+
+    .admin-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    #adminEmail { color: var(--muted); }
 
     hr {
       border: 0;
@@ -90,85 +82,155 @@
       margin: 25px 0;
     }
 
-    .admin-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 22px;
-      align-items: start;
-    }
-
-    .admin-section {
-      min-width: 0;
+    .panel {
       background: var(--white);
       border: 1px solid var(--border);
       border-radius: 15px;
       padding: 22px;
+      margin-bottom: 24px;
       box-shadow: 0 3px 12px rgba(0,0,0,.04);
+      min-width: 0;
     }
 
-    .admin-question,
-    .availability-item {
-      background: var(--white);
+    .calendar-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .calendar-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .calendar-heading h2 { margin: 0; }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .weekday {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 9px 0;
+    }
+
+    .calendar-day {
+      min-height: 88px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 9px;
+      padding: 7px;
+      text-align: left;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .calendar-day:hover { background: #f7f2fb; }
+
+    .calendar-day.selected {
+      border: 2px solid var(--purple);
+      background: #f5effb;
+    }
+
+    .calendar-day.today .day-number {
+      background: var(--purple);
+      color: white;
+      border-radius: 50%;
+      width: 23px;
+      height: 23px;
+      display: grid;
+      place-items: center;
+    }
+
+    .calendar-day.other-month {
+      opacity: .35;
+    }
+
+    .day-number { font-weight: 700; }
+
+    .day-indicators {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+
+    .day-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot-available { background: #3c9b60; }
+    .dot-unavailable { background: #9b9ba4; }
+    .dot-booked { background: #c34c4c; }
+    .dot-happy { background: #9064bd; }
+
+    .calendar-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 13px;
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .selected-day-panel {
+      background: #faf8fc;
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 18px;
-      margin: 16px 0;
+      padding: 17px;
     }
 
-    .admin-question textarea {
-      display: block;
-      width: 100%;
-      min-height: 110px;
-      padding: 12px;
+    .selected-day-panel h3 { margin-top: 0; }
+
+    .availability-item,
+    .admin-question {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 15px;
       margin: 12px 0;
-      border: 1px solid #ccc;
-      border-radius: 9px;
-      font: inherit;
-      resize: vertical;
     }
 
-    .admin-meta {
-      color: var(--muted);
-      font-size: .9rem;
-      margin-bottom: 12px;
-    }
+    .availability-item p { margin: 7px 0; }
 
-    .admin-status {
+    .status-pill {
       display: inline-block;
-      padding: 5px 10px;
       border-radius: 20px;
-      background: #eee8f7;
-      color: #60458a;
-      font-size: .85rem;
-      margin-bottom: 12px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
     }
 
-    .admin-answer {
-      background: #f7f4fb;
-      padding: 14px;
-      border-radius: 9px;
-      margin-top: 12px;
-    }
-
-    .admin-message {
-      margin: 15px 0;
-      font-weight: 600;
-    }
-
-    .admin-empty {
-      padding: 25px;
-      text-align: center;
-      background: #f8f6fa;
-      border-radius: 12px;
-    }
-
-    #adminEmail {
-      color: var(--muted);
-    }
+    .status-available { background: var(--green); color: #24643b; }
+    .status-unavailable { background: var(--gray); color: #555; }
+    .status-booked { background: var(--red); color: #963535; }
+    .status-happy { background: #eee4f8; color: #60458a; }
 
     .availability-form {
       display: grid;
-      gap: 12px;
+      gap: 11px;
+      margin-top: 16px;
     }
 
     .availability-form label {
@@ -179,8 +241,8 @@
     }
 
     .availability-form input,
-    .availability-form select {
-      display: block;
+    .availability-form select,
+    .admin-question textarea {
       width: 100%;
       padding: 11px;
       border: 1px solid var(--border);
@@ -190,139 +252,136 @@
       font: inherit;
     }
 
-    .availability-form button {
-      margin-top: 8px;
-    }
-
-    .availability-item h3 {
-      margin-top: 0;
-    }
-
     .availability-actions {
       display: flex;
-      gap: 8px;
       flex-wrap: wrap;
+      gap: 7px;
       margin-top: 12px;
     }
 
-    .danger {
-      background: #f8e5e5;
-      color: #9d3030;
+    .admin-message {
+      margin: 12px 0;
+      font-weight: 600;
     }
 
-    .small-note {
+    .admin-empty {
+      padding: 22px;
+      text-align: center;
+      background: #f8f6fa;
+      border-radius: 10px;
       color: var(--muted);
-      font-size: .88rem;
     }
 
-    @media (max-width: 800px) {
-      .admin-layout {
-        grid-template-columns: 1fr;
-      }
+    .admin-meta {
+      color: var(--muted);
+      font-size: .9rem;
     }
 
-    @media (max-width: 600px) {
-      .admin-page {
-        margin: 20px auto;
-        padding: 10px;
-      }
+    .admin-answer {
+      background: #f7f4fb;
+      padding: 14px;
+      border-radius: 9px;
+      margin-top: 12px;
+    }
 
-      .admin-topbar {
-        align-items: flex-start;
-      }
+    .admin-question textarea {
+      display: block;
+      min-height: 110px;
+      margin: 12px 0;
+      resize: vertical;
+    }
+
+    .section-description {
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    @media (max-width: 850px) {
+      .calendar-layout { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 520px) {
+      .admin-page { width: 96%; padding: 8px; }
+      .panel { padding: 13px; }
+      .calendar-day { min-height: 62px; padding: 4px; }
+      .weekday { font-size: 10px; }
+      .calendar-heading h2 { font-size: 19px; }
     }
   </style>
 </head>
 
 <body>
-  <main class="admin-page">
+<main class="admin-page">
 
-    <div class="admin-topbar">
-      <div>
-        <h1>Cellfie Admin Dashboard</h1>
-        <p>Manage student questions and tutoring availability.</p>
-        <p id="adminEmail"></p>
-      </div>
-
-      <div>
-        <a href="./index.html" class="button secondary">Main Website</a>
-
-        <button id="adminLogoutButton" class="button secondary" type="button">
-          Log out
-        </button>
-      </div>
+  <header class="admin-topbar">
+    <div>
+      <h1>Cellfie Admin Dashboard</h1>
+      <p>Manage tutoring, student questions, and bookings.</p>
+      <p id="adminEmail"></p>
     </div>
 
-    <hr>
+    <div>
+      <a href="./index.html" class="button secondary">Main Website</a>
+      <button id="adminLogoutButton" class="secondary" type="button">Log out</button>
+    </div>
+  </header>
 
-    <div class="admin-layout">
+  <hr>
 
-      <!-- STUDENT QUESTIONS -->
+  <section class="panel">
+    <div class="calendar-layout">
 
-      <section class="admin-section">
-        <div class="admin-topbar">
-          <h2>Student Questions</h2>
-
-          <button id="refreshAdminQuestions"
-            class="button primary"
-            type="button">
-            Refresh
-          </button>
+      <div>
+        <div class="calendar-heading">
+          <button id="previousMonth" class="secondary" type="button" aria-label="Previous month">‹</button>
+          <h2 id="calendarMonth">Loading calendar...</h2>
+          <button id="nextMonth" class="secondary" type="button" aria-label="Next month">›</button>
         </div>
 
-        <p id="adminMessage"
-          class="admin-message"
-          aria-live="polite"></p>
-
-        <div id="adminQuestionsList">
-          Loading questions...
+        <div class="calendar-grid" id="calendarGrid">
+          <div class="admin-empty">Loading calendar...</div>
         </div>
-      </section>
 
-      <!-- TUTORING AVAILABILITY -->
+        <div class="calendar-legend">
+          <span class="legend-item"><i class="day-dot dot-available"></i> Available</span>
+          <span class="legend-item"><i class="day-dot dot-booked"></i> Booked</span>
+          <span class="legend-item"><i class="day-dot dot-unavailable"></i> Blocked</span>
+          <span class="legend-item"><i class="day-dot dot-happy"></i> Happy Hour</span>
+        </div>
+      </div>
 
-      <section class="admin-section">
-        <h2>Tutoring Availability</h2>
+      <aside class="selected-day-panel">
+        <h3 id="selectedDateHeading">Select a date</h3>
+        <p class="section-description">Manage tutoring availability for the selected day.</p>
 
-        <p class="small-note">
-          Add and manage the dates and times students can request tutoring.
-        </p>
+        <div id="selectedDaySlots">
+          Choose a date on the calendar.
+        </div>
 
         <hr>
 
-        <h3>Add Availability</h3>
+        <h3 id="availabilityFormHeading">Add a time slot</h3>
 
         <form id="availabilityForm" class="availability-form">
+          <input type="hidden" id="availabilityId">
 
           <div>
             <label for="availabilityDate">Date</label>
-            <input
-              type="date"
-              id="availabilityDate"
-              required
-            >
+            <input type="date" id="availabilityDate" required>
           </div>
 
           <div>
             <label for="availabilityStart">Start time</label>
-            <input
-              type="time"
-              id="availabilityStart"
-              required
-            >
+            <input type="time" id="availabilityStart" required>
           </div>
 
           <div>
             <label for="availabilityEnd">End time</label>
-            <input
-              type="time"
-              id="availabilityEnd"
-              required
-            >
+            <input type="time" id="availabilityEnd" required>
           </div>
 
           <div>
-            <label for="availabilityStatus">Availability status</label>
+            <label for="availabilityStatus">Status</label>
             <select id="availabilityStatus" required>
               <option value="available">Available</option>
               <option value="unavailable">Unavailable / Blocked</option>
@@ -337,41 +396,32 @@
             </select>
           </div>
 
-          <button type="submit" class="button primary">
-            Add Availability
-          </button>
-
+          <button type="submit" id="saveAvailabilityButton">Add time slot</button>
+          <button type="button" id="cancelAvailabilityEdit" class="secondary" hidden>Cancel editing</button>
         </form>
 
-        <p id="availabilityMessage"
-          class="admin-message"
-          aria-live="polite"></p>
-
-        <hr>
-
-        <div class="admin-topbar">
-          <h3>Scheduled Availability</h3>
-
-          <button
-            id="refreshAvailability"
-            class="button secondary"
-            type="button">
-            Refresh
-          </button>
-        </div>
-
-        <div id="availabilityList">
-          Availability will appear here.
-        </div>
-
-      </section>
+        <p id="availabilityMessage" class="admin-message" aria-live="polite"></p>
+      </aside>
 
     </div>
+  </section>
 
-  </main>
+  <section class="panel">
+    <div class="admin-topbar">
+      <div>
+        <h2>Student Questions</h2>
+        <p class="section-description">Read and answer private student biology questions.</p>
+      </div>
+      <button id="refreshAdminQuestions" class="secondary" type="button">Refresh</button>
+    </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./admin.js"></script>
+    <p id="adminMessage" class="admin-message" aria-live="polite"></p>
+    <div id="adminQuestionsList">Loading questions...</div>
+  </section>
 
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./admin.js"></script>
 </body>
 </html>
