@@ -1,9 +1,8 @@
-
 /*
   CELLFIE FRONT END
   Student accounts + separate admin dashboard.
   AI tutor removed. Students receive manual responses.
-  Weekly biology challenges and leaderboard connected to Supabase.
+  Weekly biology challenges, challenge history, and leaderboard.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -101,6 +100,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function formatDate(value) {
     if (!value) return "Date unavailable";
+
+    // Treat date-only values as local calendar dates.
+    if (
+      typeof value === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+      const [year, month, day] = value.split("-").map(Number);
+      const date = new Date(year, month - 1, day);
+
+      return date.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    }
 
     const date = new Date(value);
 
@@ -217,12 +231,11 @@ document.addEventListener("DOMContentLoaded", () => {
     currentProfile = null;
     isAdmin = false;
 
-    if ($("accountForms")) $("accountForms").hidden = false;
-    if ($("accountDashboard")) $("accountDashboard").hidden = true;
-    if ($("adminPanel")) $("adminPanel").hidden = true;
+    if ($("signupSection")) $("signupSection").hidden = false;
+    if ($("loginSection")) $("loginSection").hidden = false;
+    if ($("studentDashboard")) $("studentDashboard").hidden = true;
 
-    if ($("welcomeName")) $("welcomeName").textContent = "student";
-    if ($("profileEmail")) $("profileEmail").textContent = "";
+    if ($("adminPanel")) $("adminPanel").hidden = true;
 
     savedResourceIds.clear();
 
@@ -230,6 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateSaveButtons();
 
     showChallengeUnavailable();
+    showChallengeHistoryUnavailable();
     showBirthdayUnavailable();
     showLeaderboardUnavailable("Log in to view the leaderboard.");
 
@@ -237,8 +251,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function showDashboard(profile) {
-    if ($("accountForms")) $("accountForms").hidden = true;
-    if ($("accountDashboard")) $("accountDashboard").hidden = false;
+    if ($("signupSection")) $("signupSection").hidden = true;
+    if ($("loginSection")) $("loginSection").hidden = true;
+    if ($("studentDashboard")) $("studentDashboard").hidden = false;
 
     const displayName =
       profile?.display_name ||
@@ -267,6 +282,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loadDashboardActivity();
     loadBadgeCollection();
     loadWeeklyChallenge();
+    loadChallengeHistory();
   }
 
   // ==================================================
@@ -914,7 +930,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!requireLogin("questionMessage", "private questions")) return;
 
     const topic = $("questionTopic")?.value.trim() || "";
-    const question = $("questionText")?.value.trim() || "";
+    const question = $("studentQuestion")?.value.trim() || "";
 
     if (!topic || !question) {
       return setMessage(
@@ -1219,7 +1235,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==================================================
 
   function resetBookingTimeOptions(message = "Choose a date and session length first.") {
-    const timeSelect = $("sessionTime");
+    const timeSelect = $("tutoringTime");
 
     if (!timeSelect) return;
 
@@ -1236,7 +1252,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function setMinimumBookingDate() {
-    const dateInput = $("sessionDate");
+    const dateInput = $("tutoringDate");
 
     if (!dateInput) return;
 
@@ -1244,25 +1260,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadAvailableBookingTimes() {
-    const date = $("sessionDate")?.value || "";
-    const duration = Number($("sessionLength")?.value);
-    const timeSelect = $("sessionTime");
+    const date = $("tutoringDate")?.value || "";
+    const duration = Number($("tutoringDuration")?.value);
+    const timeSelect = $("tutoringTime");
 
     if (!timeSelect) return;
 
     resetBookingTimeOptions();
 
     if (!date) {
-      setMessage("bookingMessage", "Choose a date first.");
+      setMessage("tutoringMessage", "Choose a date first.");
       return;
     }
 
     if (![60, 90].includes(duration)) {
-      setMessage("bookingMessage", "Choose a session length.");
+      setMessage("tutoringMessage", "Choose a session length.");
       return;
     }
 
-    if (!requireLogin("bookingMessage", "tutoring bookings")) {
+    if (!requireLogin("tutoringMessage", "tutoring bookings")) {
       resetBookingTimeOptions("Log in to view available times.");
       return;
     }
@@ -1273,7 +1289,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (selectedDate < today) {
       resetBookingTimeOptions("Choose a future date.");
-      setMessage("bookingMessage", "Choose a future date.", true);
+      setMessage("tutoringMessage", "Choose a future date.", true);
       return;
     }
 
@@ -1332,7 +1348,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!sortedTimes.length) {
         resetBookingTimeOptions("No available times for this date and length.");
         setMessage(
-          "bookingMessage",
+          "tutoringMessage",
           "There are no available times for that date and session length."
         );
         return;
@@ -1361,7 +1377,7 @@ document.addEventListener("DOMContentLoaded", () => {
       timeSelect.disabled = false;
 
       setMessage(
-        "bookingMessage",
+        "tutoringMessage",
         "Choose one of the available start times."
       );
 
@@ -1371,7 +1387,7 @@ document.addEventListener("DOMContentLoaded", () => {
       resetBookingTimeOptions("Could not load available times.");
 
       setMessage(
-        "bookingMessage",
+        "tutoringMessage",
         error.message || "Could not load available times.",
         true
       );
@@ -1381,29 +1397,29 @@ document.addEventListener("DOMContentLoaded", () => {
   setMinimumBookingDate();
   resetBookingTimeOptions();
 
-  $("sessionDate")?.addEventListener(
+  $("tutoringDate")?.addEventListener(
     "change",
     loadAvailableBookingTimes
   );
 
-  $("sessionLength")?.addEventListener(
+  $("tutoringDuration")?.addEventListener(
     "change",
     loadAvailableBookingTimes
   );
 
-  $("bookingForm")?.addEventListener("submit", async event => {
+  $("tutoringForm")?.addEventListener("submit", async event => {
     event.preventDefault();
 
-    if (!requireLogin("bookingMessage", "tutoring bookings")) return;
+    if (!requireLogin("tutoringMessage", "tutoring bookings")) return;
 
-    const sessionDate = $("sessionDate")?.value || "";
-    const sessionTime = $("sessionTime")?.value || "";
-    const durationMinutes = Number($("sessionLength")?.value);
-    const topic = $("sessionType")?.value.trim() || "";
+    const sessionDate = $("tutoringDate")?.value || "";
+    const sessionTime = $("tutoringTime")?.value || "";
+    const durationMinutes = Number($("tutoringDuration")?.value);
+    const topic = $("tutoringTopic")?.value.trim() || "";
 
     if (!sessionDate || !sessionTime || !topic) {
       return setMessage(
-        "bookingMessage",
+        "tutoringMessage",
         "Complete the date, available time, and tutoring topic.",
         true
       );
@@ -1411,7 +1427,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (![60, 90].includes(durationMinutes)) {
       return setMessage(
-        "bookingMessage",
+        "tutoringMessage",
         "Choose a valid session length.",
         true
       );
@@ -1423,13 +1439,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (selectedDate < today) {
       return setMessage(
-        "bookingMessage",
+        "tutoringMessage",
         "Choose a future date.",
         true
       );
     }
 
-    const button = $("bookingForm").querySelector(
+    const button = $("tutoringForm").querySelector(
       'button[type="submit"]'
     );
 
@@ -1448,11 +1464,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (error) throw error;
 
-      $("bookingForm").reset();
+      $("tutoringForm").reset();
       resetBookingTimeOptions();
 
       setMessage(
-        "bookingMessage",
+        "tutoringMessage",
         "Your tutoring request has been submitted. Your selected time is reserved while the request is pending review."
       );
 
@@ -1462,7 +1478,7 @@ document.addEventListener("DOMContentLoaded", () => {
       console.error("Booking submission error:", error);
 
       setMessage(
-        "bookingMessage",
+        "tutoringMessage",
         error.message || "Could not submit booking request.",
         true
       );
@@ -1494,10 +1510,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     activeChallenge = null;
     activeChallengeQuestions = [];
-
-    showLeaderboardUnavailable(
-      "The leaderboard will appear when a challenge is available."
-    );
   }
 
   function showChallengeError(message) {
@@ -1513,6 +1525,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     setMessage("challengeMessage", message, true);
+
+    $("retryChallengeButton")?.addEventListener(
+      "click",
+      loadWeeklyChallenge
+    );
   }
 
   async function loadWeeklyChallenge() {
@@ -1562,7 +1579,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       activeChallenge = challenge;
 
-      // Load the leaderboard for this active challenge.
       loadChallengeLeaderboard(challenge.id);
 
       const { data: questions, error: questionsError } = await db
@@ -1776,8 +1792,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderCompletedChallenge(activeChallenge, savedAttempt);
 
-      // Refresh rankings after a successful submission.
       await loadChallengeLeaderboard(activeChallenge.id);
+      await loadChallengeHistory();
 
       setMessage(
         "challengeMessage",
@@ -1787,8 +1803,6 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) {
       console.error("Challenge submission error:", error);
 
-      // If the submission succeeded but the response was interrupted,
-      // check whether the attempt was saved before showing an error.
       try {
         const { data: existingAttempt } = await db
           .from("challenge_attempts")
@@ -1801,6 +1815,7 @@ document.addEventListener("DOMContentLoaded", () => {
           renderCompletedChallenge(activeChallenge, existingAttempt);
 
           await loadChallengeLeaderboard(activeChallenge.id);
+          await loadChallengeHistory();
 
           setMessage(
             "challengeMessage",
@@ -1884,7 +1899,181 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 23. LEADERBOARD
+  // 23. CHALLENGE HISTORY
+  // ==================================================
+
+  function showChallengeHistoryUnavailable(
+    message = "Sign in to view your previous challenges."
+  ) {
+    const container = $("challengeHistory");
+
+    if (!container) return;
+
+    container.innerHTML = `
+      <p>${escapeHtml(message)}</p>
+    `;
+  }
+
+  async function loadChallengeHistory() {
+    const container = $("challengeHistory");
+
+    if (!container) return;
+
+    if (!db || !currentUser) {
+      showChallengeHistoryUnavailable();
+      return;
+    }
+
+    container.innerHTML = "<p>Loading your previous challenges...</p>";
+
+    try {
+      const today = getLocalDateString();
+
+      // Only retrieve previous published or archived challenges.
+      // Drafts and future challenges are excluded.
+      const { data: challenges, error: challengeError } = await db
+        .from("challenges")
+        .select("id,title,week_start,week_end,status")
+        .in("status", ["published", "archived"])
+        .lt("week_end", today)
+        .order("week_start", { ascending: false });
+
+      if (challengeError) throw challengeError;
+
+      if (!challenges || challenges.length === 0) {
+        container.innerHTML = `
+          <p>No previous challenges yet. Completed weekly challenges will appear here.</p>
+        `;
+        return;
+      }
+
+      // Retrieve only this student's own attempts.
+      const { data: attempts, error: attemptError } = await db
+        .from("challenge_attempts")
+        .select("challenge_id,score,total_questions,submitted_at")
+        .eq("student_id", currentUser.id);
+
+      if (attemptError) throw attemptError;
+
+      const attemptsByChallenge = new Map(
+        (attempts || []).map(attempt => [
+          attempt.challenge_id,
+          attempt
+        ])
+      );
+
+      const historyMarkup = challenges.map(challenge => {
+        const attempt = attemptsByChallenge.get(challenge.id);
+
+        if (attempt) {
+          const score = Number(attempt.score);
+          const total = Number(attempt.total_questions) || 10;
+          const percentage = total > 0
+            ? Math.round((score / total) * 100)
+            : 0;
+
+          return `
+            <article class="challenge-explanation"
+              style="
+                border: 1px solid #e8deef;
+                border-radius: 12px;
+                padding: 16px;
+                margin: 12px 0;
+              ">
+
+              <h4>${escapeHtml(challenge.title)}</h4>
+
+              <p class="small-note">
+                ${escapeHtml(formatDate(challenge.week_start))}
+                – ${escapeHtml(formatDate(challenge.week_end))}
+              </p>
+
+              <p>
+                <strong>Status:</strong>
+                Completed
+              </p>
+
+              <p>
+                <strong>Your score:</strong>
+                ${escapeHtml(score)} / ${escapeHtml(total)}
+                (${percentage}%)
+              </p>
+
+              <p class="small-note">
+                Submitted ${escapeHtml(formatDate(attempt.submitted_at))}
+              </p>
+
+            </article>
+          `;
+        }
+
+        return `
+          <article class="challenge-explanation"
+            style="
+              border: 1px solid #e8deef;
+              border-radius: 12px;
+              padding: 16px;
+              margin: 12px 0;
+            ">
+
+            <h4>${escapeHtml(challenge.title)}</h4>
+
+            <p class="small-note">
+              ${escapeHtml(formatDate(challenge.week_start))}
+              – ${escapeHtml(formatDate(challenge.week_end))}
+            </p>
+
+            <p>
+              <strong>Status:</strong>
+              Not completed
+            </p>
+
+          </article>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="challenge-history-heading">
+          <p>
+            Your previous challenge results are listed below.
+          </p>
+          <p class="small-note">
+            Completed challenges include your score and submission date.
+            Missed challenges are marked Not completed.
+          </p>
+        </div>
+
+        ${historyMarkup}
+
+        <button type="button" id="refreshChallengeHistoryButton">
+          Refresh history
+        </button>
+      `;
+
+      $("refreshChallengeHistoryButton")?.addEventListener(
+        "click",
+        loadChallengeHistory
+      );
+
+    } catch (error) {
+      console.error("Challenge history loading error:", error);
+
+      container.innerHTML = `
+        <p>We couldn't load your previous challenges.</p>
+        <button type="button" id="refreshChallengeHistoryButton">
+          Try again
+        </button>
+      `;
+
+      $("refreshChallengeHistoryButton")?.addEventListener(
+        "click",
+        loadChallengeHistory
+      );
+    }
+  }
+
+  // ==================================================
+  // 24. LEADERBOARD
   // ==================================================
 
   function showLeaderboardUnavailable(
@@ -2044,7 +2233,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showLeaderboardUnavailable();
 
   // ==================================================
-  // 24. BIRTHDAY REWARDS
+  // 25. BIRTHDAY REWARDS
   // ==================================================
 
   function showBirthdayUnavailable() {
@@ -2064,7 +2253,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showBirthdayUnavailable();
 
   // ==================================================
-  // 25. AUTHENTICATION EVENTS
+  // 26. AUTHENTICATION EVENTS
   // ==================================================
 
   function scheduleSessionRefresh() {
@@ -2079,22 +2268,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 26. AUTOMATIC BOOKING HISTORY REFRESH
+  // 27. AUTOMATIC BOOKING HISTORY REFRESH
   // ==================================================
 
   setInterval(() => {
     if (
       currentUser &&
       document.visibilityState === "visible" &&
-      $("accountDashboard") &&
-      !$("accountDashboard").hidden
+      $("studentDashboard") &&
+      !$("studentDashboard").hidden
     ) {
       loadBookingHistory();
     }
   }, 30000);
 
   // ==================================================
-  // 27. INITIALIZE APPLICATION
+  // 28. INITIALIZE APPLICATION
   // ==================================================
 
   if (!db) {
