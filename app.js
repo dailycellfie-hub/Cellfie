@@ -3,6 +3,7 @@
   CELLFIE FRONT END
   Student accounts + separate admin dashboard.
   AI tutor removed. Students receive manual responses.
+  Weekly biology challenges connected to Supabase.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -28,6 +29,11 @@ document.addEventListener("DOMContentLoaded", () => {
   let sessionRefreshPromise = null;
   let authInitialized = false;
   let authChangeTimer = null;
+
+  // Challenge state
+  let activeChallenge = null;
+  let activeChallengeQuestions = [];
+  let challengeSubmitting = false;
 
   if (window.supabase) {
     try {
@@ -179,6 +185,16 @@ document.addEventListener("DOMContentLoaded", () => {
     return card.querySelector("h3")?.textContent?.trim() || "";
   }
 
+  function getLocalDateString() {
+    const now = new Date();
+
+    const localDate = new Date(
+      now.getTime() - now.getTimezoneOffset() * 60000
+    );
+
+    return localDate.toISOString().slice(0, 10);
+  }
+
   // ==================================================
   // 3. ACCOUNT DISPLAY
   // ==================================================
@@ -250,6 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loadSavedResources();
     loadDashboardActivity();
     loadBadgeCollection();
+    loadWeeklyChallenge();
   }
 
   // ==================================================
@@ -380,8 +397,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-
- 
   // ==================================================
   // 9. DASHBOARD TABS
   // ==================================================
@@ -401,7 +416,6 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // Update buttons
     document.querySelectorAll(".dashboard-tab").forEach(tab => {
       const active = tab.dataset.tab === target;
 
@@ -409,7 +423,6 @@ document.addEventListener("DOMContentLoaded", () => {
       tab.setAttribute("aria-selected", String(active));
     });
 
-    // Show only the selected panel
     Object.entries(dashboardPanels).forEach(([name, panel]) => {
       if (!panel) return;
 
@@ -420,7 +433,6 @@ document.addEventListener("DOMContentLoaded", () => {
       panel.classList.toggle("active", active);
     });
 
-    // Load the information for the selected tab
     if (target === "saved") {
       loadSavedResources();
     }
@@ -435,7 +447,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Use delegated clicks so the tab buttons remain responsive
   document.addEventListener("click", event => {
     const tab = event.target.closest(".dashboard-tab");
 
@@ -445,14 +456,12 @@ document.addEventListener("DOMContentLoaded", () => {
     switchDashboardTab(tab.dataset.tab);
   });
 
-  // Start on Overview
   Object.entries(dashboardPanels).forEach(([name, panel]) => {
     if (!panel) return;
 
     panel.hidden = name !== "overview";
     panel.style.display = name === "overview" ? "block" : "none";
   });
-
 
   // ==================================================
   // 10. ADMIN VERIFICATION
@@ -1231,13 +1240,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!dateInput) return;
 
-    const now = new Date();
-
-    const localDate = new Date(
-      now.getTime() - now.getTimezoneOffset() * 60000
-    ).toISOString().slice(0, 10);
-
-    dateInput.min = localDate;
+    dateInput.min = getLocalDateString();
   }
 
   async function loadAvailableBookingTimes() {
@@ -1472,46 +1475,420 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ==================================================
-  // 22. WEEKLY CHALLENGES
+  // 22. WEEKLY BIOLOGY CHALLENGES
   // ==================================================
 
-  function showChallengeUnavailable() {
-    if ($("challengeArea")) {
-      $("challengeArea").innerHTML = "";
+  function showChallengeUnavailable(message = "Sign in to view available challenges.") {
+    const container = $("weeklyChallenge");
+
+    if (container) {
+      container.innerHTML = `
+        <p>${escapeHtml(message)}</p>
+      `;
     }
 
     if ($("challengeMessage")) {
-      setMessage(
-        "challengeMessage",
-        "Weekly challenges are not connected yet. The challenge database tables and secure scoring functions still need to be created."
-      );
+      $("challengeMessage").textContent = "";
+      $("challengeMessage").classList.remove("error-message");
     }
 
-    if ($("loadChallengeButton")) {
-      $("loadChallengeButton").disabled = true;
-      $("loadChallengeButton").textContent = "Coming soon";
+    activeChallenge = null;
+    activeChallengeQuestions = [];
+  }
+
+  function showChallengeError(message) {
+    const container = $("weeklyChallenge");
+
+    if (container) {
+      container.innerHTML = `
+        <p>We couldn't load the weekly challenge.</p>
+        <button type="button" id="retryChallengeButton">
+          Try again
+        </button>
+      `;
+    }
+
+    setMessage("challengeMessage", message, true);
+  }
+
+  async function loadWeeklyChallenge() {
+    const container = $("weeklyChallenge");
+
+    if (!container) return;
+
+    if (!db || !currentUser) {
+      showChallengeUnavailable();
+      return;
+    }
+
+    container.innerHTML = "<p>Loading this week's biology challenge...</p>";
+
+    setMessage("challengeMessage", "");
+
+    try {
+      const today = getLocalDateString();
+
+      const { data: challenge, error: challengeError } = await db
+        .from("challenges")
+        .select("id,title,description,week_start,week_end,status")
+        .eq("status", "published")
+        .lte("week_start", today)
+        .gte("week_end", today)
+        .order("week_start", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (challengeError) throw challengeError;
+
+      if (!challenge) {
+        activeChallenge = null;
+        activeChallengeQuestions = [];
+
+        container.innerHTML = `
+          <h4>No active challenge right now</h4>
+          <p>There isn't a published biology challenge available this week. Check back soon!</p>
+        `;
+
+        return;
+      }
+
+      activeChallenge = challenge;
+
+      const { data: questions, error: questionsError } = await db
+        .from("challenge_questions")
+        .select(`
+          id,
+          question_order,
+          prompt,
+          option_a,
+          option_b,
+          option_c,
+          option_d
+        `)
+        .eq("challenge_id", challenge.id)
+        .order("question_order", { ascending: true });
+
+      if (questionsError) throw questionsError;
+
+      activeChallengeQuestions = questions || [];
+
+      if (activeChallengeQuestions.length !== 10) {
+        container.innerHTML = `
+          <h4>${escapeHtml(challenge.title)}</h4>
+          <p>This challenge is not ready yet. Please check back later.</p>
+        `;
+
+        return;
+      }
+
+      const { data: existingAttempt, error: attemptError } = await db
+        .from("challenge_attempts")
+        .select("id,score,total_questions,submitted_at")
+        .eq("challenge_id", challenge.id)
+        .eq("student_id", currentUser.id)
+        .maybeSingle();
+
+      if (attemptError) throw attemptError;
+
+      if (existingAttempt) {
+        renderCompletedChallenge(challenge, existingAttempt);
+        return;
+      }
+
+      renderChallengeForm(challenge, activeChallengeQuestions);
+
+    } catch (error) {
+      console.error("Weekly challenge loading error:", error);
+
+      showChallengeError(
+        error.message || "There was a problem connecting to the challenge."
+      );
     }
   }
 
-  $("loadChallengeButton")?.addEventListener("click", () => {
-    showChallengeUnavailable();
+  function renderChallengeForm(challenge, questions) {
+    const container = $("weeklyChallenge");
+
+    if (!container) return;
+
+    const questionMarkup = questions.map((question, index) => {
+      const options = [
+        ["A", question.option_a],
+        ["B", question.option_b],
+        ["C", question.option_c],
+        ["D", question.option_d]
+      ];
+
+      return `
+        <fieldset class="challenge-question"
+          style="border: 1px solid #e8deef; border-radius: 12px; padding: 16px; margin: 16px 0;">
+
+          <legend style="font-weight: 700; padding: 0 6px;">
+            Question ${index + 1}
+          </legend>
+
+          <p>${escapeHtml(question.prompt)}</p>
+
+          ${options.map(([letter, option]) => `
+            <label style="
+              display: flex;
+              align-items: flex-start;
+              gap: 9px;
+              padding: 9px;
+              margin: 6px 0;
+              border-radius: 8px;
+              cursor: pointer;
+            ">
+              <input
+                type="radio"
+                name="challenge-${escapeHtml(question.id)}"
+                value="${letter}"
+                required
+              >
+              <span>
+                <strong>${letter}.</strong>
+                ${escapeHtml(option)}
+              </span>
+            </label>
+          `).join("")}
+
+        </fieldset>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="weekly-challenge-heading">
+        <h4>${escapeHtml(challenge.title)}</h4>
+
+        ${challenge.description
+          ? `<p>${escapeHtml(challenge.description)}</p>`
+          : ""
+        }
+
+        <p class="small-note">
+          ${escapeHtml(formatDate(challenge.week_start))}
+          – ${escapeHtml(formatDate(challenge.week_end))}
+        </p>
+
+        <p><strong>10 questions · One attempt</strong></p>
+      </div>
+
+      <form id="studentChallengeForm">
+        ${questionMarkup}
+
+        <button type="submit" id="submitChallengeButton">
+          Submit challenge
+        </button>
+      </form>
+    `;
+
+    $("studentChallengeForm")?.addEventListener(
+      "submit",
+      submitWeeklyChallenge
+    );
+
+    setMessage(
+      "challengeMessage",
+      "Answer all 10 questions before submitting. You only get one attempt."
+    );
+  }
+
+  async function submitWeeklyChallenge(event) {
+    event.preventDefault();
+
+    if (challengeSubmitting) return;
+
+    if (!requireLogin("challengeMessage", "weekly challenges")) return;
+
+    if (!activeChallenge || activeChallengeQuestions.length !== 10) {
+      setMessage(
+        "challengeMessage",
+        "The challenge could not be found. Please reload the page.",
+        true
+      );
+      return;
+    }
+
+    const form = $("studentChallengeForm");
+
+    if (!form || !form.reportValidity()) return;
+
+    const answers = {};
+
+    for (const question of activeChallengeQuestions) {
+      const selected = form.querySelector(
+        `input[name="challenge-${CSS.escape(question.id)}"]:checked`
+      );
+
+      if (!selected) {
+        setMessage(
+          "challengeMessage",
+          "Please answer all 10 questions before submitting.",
+          true
+        );
+        return;
+      }
+
+      answers[question.id] = selected.value;
+    }
+
+    const button = $("submitChallengeButton");
+
+    challengeSubmitting = true;
+    setButtonLoading(button, true, "Grading your answers...");
+
+    try {
+      const { error } = await db.rpc(
+        "submit_challenge_attempt",
+        {
+          p_challenge_id: activeChallenge.id,
+          p_answers: answers
+        }
+      );
+
+      if (error) throw error;
+
+      const { data: savedAttempt, error: savedAttemptError } = await db
+        .from("challenge_attempts")
+        .select("id,score,total_questions,submitted_at")
+        .eq("challenge_id", activeChallenge.id)
+        .eq("student_id", currentUser.id)
+        .maybeSingle();
+
+      if (savedAttemptError) throw savedAttemptError;
+
+      if (!savedAttempt) {
+        throw new Error(
+          "Your answers were submitted, but your saved score could not be retrieved. Refresh the page to check your result."
+        );
+      }
+
+      renderCompletedChallenge(activeChallenge, savedAttempt);
+
+      setMessage(
+        "challengeMessage",
+        "Your challenge has been submitted and graded successfully!"
+      );
+
+    } catch (error) {
+      console.error("Challenge submission error:", error);
+
+      // If the submission succeeded but the response was interrupted,
+      // check whether the attempt was saved before showing an error.
+      try {
+        const { data: existingAttempt } = await db
+          .from("challenge_attempts")
+          .select("id,score,total_questions,submitted_at")
+          .eq("challenge_id", activeChallenge.id)
+          .eq("student_id", currentUser.id)
+          .maybeSingle();
+
+        if (existingAttempt) {
+          renderCompletedChallenge(activeChallenge, existingAttempt);
+
+          setMessage(
+            "challengeMessage",
+            "Your challenge attempt was saved successfully."
+          );
+
+          return;
+        }
+      } catch (lookupError) {
+        console.error("Could not verify challenge attempt:", lookupError);
+      }
+
+      setMessage(
+        "challengeMessage",
+        error.message || "Your challenge could not be submitted. Please try again.",
+        true
+      );
+
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Submit challenge";
+      }
+
+    } finally {
+      challengeSubmitting = false;
+    }
+  }
+
+  function renderCompletedChallenge(challenge, attempt) {
+    const container = $("weeklyChallenge");
+
+    if (!container) return;
+
+    const score = Number(attempt.score);
+    const total = Number(attempt.total_questions) || 10;
+
+    container.innerHTML = `
+      <div class="challenge-completed"
+        style="
+          border: 1px solid #e8deef;
+          border-radius: 14px;
+          padding: 20px;
+          margin-top: 14px;
+          text-align: center;
+        ">
+
+        <h4>${escapeHtml(challenge.title)}</h4>
+
+        <p>You've completed this week's biology challenge!</p>
+
+        <p style="font-size: 1.15rem; margin: 18px 0;">
+          Your score
+        </p>
+
+        <p style="
+          font-size: 2rem;
+          font-weight: 800;
+          color: #57416f;
+          margin: 8px 0;
+        ">
+          ${escapeHtml(score)} / ${escapeHtml(total)}
+        </p>
+
+        <p>
+          ${total > 0
+            ? `${Math.round((score / total) * 100)}%`
+            : ""
+          }
+        </p>
+
+        <p class="small-note">
+          Submitted ${escapeHtml(formatDate(attempt.submitted_at))}
+        </p>
+
+        <p>You have already used your attempt for this challenge.</p>
+
+      </div>
+    `;
+
+    setMessage("challengeMessage", "Your score has been saved.");
+  }
+
+  function showLeaderboardUnavailable() {
+    const container = $("leaderboard");
+
+    if (container) {
+      container.innerHTML = `
+        <p class="small-note">
+          The leaderboard will be available in a future update.
+        </p>
+      `;
+    }
+  }
+
+  // Allow students to retry loading if the initial request fails.
+  document.addEventListener("click", event => {
+    if (event.target.closest("#retryChallengeButton")) {
+      loadWeeklyChallenge();
+    }
   });
 
   // ==================================================
   // 23. LEADERBOARD
   // ==================================================
-
-  function showLeaderboardUnavailable() {
-    if ($("leaderboardList")) {
-      $("leaderboardList").innerHTML =
-        "<li>The leaderboard will appear after challenge scoring is connected.</li>";
-    }
-
-    if ($("myRank")) {
-      $("myRank").textContent =
-        "Personal rankings are not available yet.";
-    }
-  }
 
   showLeaderboardUnavailable();
 
