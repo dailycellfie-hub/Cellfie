@@ -9,10 +9,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
   const SUPABASE_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
-  const db = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-  );
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
   // ==========================================
   // 2. ELEMENTS
@@ -57,12 +54,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const today = new Date();
 
-  let displayedMonth = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    1
-  );
-
+  let displayedMonth = new Date(today.getFullYear(), today.getMonth(), 1);
   let selectedDate = dateToString(today);
 
   // ==========================================
@@ -70,11 +62,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ==========================================
 
   function dateToString(date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   }
 
   function stringToDate(value) {
@@ -147,6 +135,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     return "status-pending";
   }
 
+  // Give a database request a maximum waiting time.
+  function withTimeout(promise, label, milliseconds = 12000) {
+    let timer;
+
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error(`${label} did not respond within 12 seconds.`));
+      }, milliseconds);
+    });
+
+    return Promise.race([promise, timeout]).finally(() => {
+      clearTimeout(timer);
+    });
+  }
+
   // ==========================================
   // 5. ADMIN VERIFICATION
   // ==========================================
@@ -156,15 +159,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       await db.auth.getSession();
 
     if (sessionError || !sessionData.session) {
-      showMessage(
-        "You are not logged in. Return to the main website and log in.",
-        true
-      );
-
+      showMessage("You are not logged in. Return to the main website and log in.", true);
       questionsElement.textContent = "Login required.";
       calendarGrid.textContent = "Login required.";
       bookingsList.textContent = "Login required.";
-
       return false;
     }
 
@@ -175,16 +173,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (error || data !== true) {
       console.error("Admin verification failed:", error, data);
-
-      showMessage(
-        "Your account could not be verified as an administrator.",
-        true
-      );
-
+      showMessage("Your account could not be verified as an administrator.", true);
       questionsElement.textContent = "Administrator permissions required.";
       calendarGrid.textContent = "Administrator permissions required.";
       bookingsList.textContent = "Administrator permissions required.";
-
       return false;
     }
 
@@ -193,7 +185,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 6. LOAD AVAILABILITY FROM SUPABASE
+  // 6. LOAD AVAILABILITY
   // ==========================================
 
   async function loadAvailability() {
@@ -207,14 +199,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (error) {
       console.error("Availability loading error:", error);
-
       selectedDaySlots.textContent = "Could not load availability.";
       showAvailabilityMessage(error.message, true);
       return;
     }
 
     availability = data || [];
-
     renderCalendar();
     renderSelectedDay();
   }
@@ -234,9 +224,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     calendarGrid.innerHTML = "";
 
-    const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-    weekdays.forEach(day => {
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(day => {
       const heading = document.createElement("div");
       heading.className = "weekday";
       heading.textContent = day;
@@ -245,23 +233,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-
     const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
 
     for (let cell = 0; cell < totalCells; cell++) {
       const dayNumber = cell - firstDay + 1;
-
       const cellDate = new Date(year, month, dayNumber);
       const dateString = dateToString(cellDate);
-
       const inMonth = cellDate.getMonth() === month;
 
-      const daySlots = availability.filter(
-        slot => slot.slot_date === dateString
-      );
+      const daySlots = availability.filter(slot => slot.slot_date === dateString);
 
       const button = document.createElement("button");
-
       button.type = "button";
       button.className = "calendar-day";
 
@@ -272,7 +254,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       const number = document.createElement("span");
       number.className = "day-number";
       number.textContent = cellDate.getDate();
-
       button.appendChild(number);
 
       const indicators = document.createElement("span");
@@ -291,7 +272,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (status === "booked") return;
 
         const dot = document.createElement("i");
-
         dot.className = status === "available"
           ? "day-dot dot-available"
           : "day-dot dot-unavailable";
@@ -312,7 +292,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       button.addEventListener("click", () => {
         selectedDate = dateString;
         availabilityDate.value = selectedDate;
-
         renderCalendar();
         renderSelectedDay();
         resetAvailabilityForm();
@@ -339,58 +318,33 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    selectedDaySlots.innerHTML = daySlots.map(slot => {
-      const statusLabels = {
-        available: "Available",
-        unavailable: "Unavailable / Blocked",
-        booked: "Booked"
-      };
+    const statusLabels = {
+      available: "Available",
+      unavailable: "Unavailable / Blocked",
+      booked: "Booked"
+    };
 
-      const slotStatusClass = {
-        available: "status-available",
-        unavailable: "status-unavailable",
-        booked: "status-booked"
-      };
+    const slotStatusClass = {
+      available: "status-available",
+      unavailable: "status-unavailable",
+      booked: "status-booked"
+    };
 
-      const happyHour = slot.price_type === "happy_hour";
-
-      return `
-        <article class="availability-item">
-          <p>
-            <strong>
-              ${escapeHTML(formatTime(slot.start_time))}
-              – ${escapeHTML(formatTime(slot.end_time))}
-            </strong>
-          </p>
-
-          <p>
-            <span class="status-pill ${slotStatusClass[slot.status] || "status-unavailable"}">
-              ${escapeHTML(statusLabels[slot.status] || slot.status)}
-            </span>
-          </p>
-
-          <p>
-            ${happyHour ? "💜 Happy Hour pricing" : "Regular pricing"}
-          </p>
-
-          <div class="availability-actions">
-            <button
-              type="button"
-              class="secondary edit-slot"
-              data-id="${escapeHTML(slot.id)}">
-              Edit
-            </button>
-
-            <button
-              type="button"
-              class="danger delete-slot"
-              data-id="${escapeHTML(slot.id)}">
-              Delete
-            </button>
-          </div>
-        </article>
-      `;
-    }).join("");
+    selectedDaySlots.innerHTML = daySlots.map(slot => `
+      <article class="availability-item">
+        <p><strong>${escapeHTML(formatTime(slot.start_time))} – ${escapeHTML(formatTime(slot.end_time))}</strong></p>
+        <p>
+          <span class="status-pill ${slotStatusClass[slot.status] || "status-unavailable"}">
+            ${escapeHTML(statusLabels[slot.status] || slot.status)}
+          </span>
+        </p>
+        <p>${slot.price_type === "happy_hour" ? "💜 Happy Hour pricing" : "Regular pricing"}</p>
+        <div class="availability-actions">
+          <button type="button" class="secondary edit-slot" data-id="${escapeHTML(slot.id)}">Edit</button>
+          <button type="button" class="danger delete-slot" data-id="${escapeHTML(slot.id)}">Delete</button>
+        </div>
+      </article>
+    `).join("");
   }
 
   // ==========================================
@@ -403,7 +357,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       displayedMonth.getMonth() - 1,
       1
     );
-
     renderCalendar();
   });
 
@@ -413,7 +366,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       displayedMonth.getMonth() + 1,
       1
     );
-
     renderCalendar();
   });
 
@@ -449,7 +401,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const id = availabilityId.value;
-
     saveAvailabilityButton.disabled = true;
     saveAvailabilityButton.textContent = id ? "Saving..." : "Adding...";
 
@@ -464,49 +415,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     let result;
 
     if (id) {
-      result = await db
-        .from("tutoring_availability")
-        .update(slotData)
-        .eq("id", id);
+      result = await db.from("tutoring_availability").update(slotData).eq("id", id);
     } else {
-      result = await db
-        .from("tutoring_availability")
-        .insert(slotData);
+      result = await db.from("tutoring_availability").insert(slotData);
     }
 
     saveAvailabilityButton.disabled = false;
 
     if (result.error) {
-      showAvailabilityMessage(
-        "Could not save time slot: " + result.error.message,
-        true
-      );
-
-      saveAvailabilityButton.textContent = id
-        ? "Save changes"
-        : "Add time slot";
-
+      showAvailabilityMessage("Could not save time slot: " + result.error.message, true);
+      saveAvailabilityButton.textContent = id ? "Save changes" : "Add time slot";
       return;
     }
 
     selectedDate = date;
-    displayedMonth = new Date(
-      stringToDate(date).getFullYear(),
-      stringToDate(date).getMonth(),
-      1
-    );
+    const chosenDate = stringToDate(date);
+    displayedMonth = new Date(chosenDate.getFullYear(), chosenDate.getMonth(), 1);
 
     resetAvailabilityForm();
-
-    showAvailabilityMessage(
-      id ? "Time slot updated successfully!" : "Time slot added successfully!"
-    );
-
+    showAvailabilityMessage(id ? "Time slot updated successfully!" : "Time slot added successfully!");
     await loadAvailability();
   });
 
   // ==========================================
-  // 11. EDIT OR DELETE EXISTING SLOTS
+  // 11. EDIT OR DELETE SLOTS
   // ==========================================
 
   selectedDaySlots.addEventListener("click", async event => {
@@ -514,10 +446,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const deleteButton = event.target.closest(".delete-slot");
 
     if (editButton) {
-      const slot = availability.find(
-        item => item.id === editButton.dataset.id
-      );
-
+      const slot = availability.find(item => item.id === editButton.dataset.id);
       if (!slot) return;
 
       availabilityId.value = slot.id;
@@ -532,47 +461,30 @@ document.addEventListener("DOMContentLoaded", async () => {
       cancelEditButton.hidden = false;
 
       showAvailabilityMessage("Edit the information and save your changes.");
-
-      availabilityForm.scrollIntoView({
-        behavior: "smooth",
-        block: "center"
-      });
-
+      availabilityForm.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
 
     if (deleteButton) {
       const id = deleteButton.dataset.id;
 
-      if (!window.confirm("Are you sure you want to delete this time slot?")) {
-        return;
-      }
+      if (!window.confirm("Are you sure you want to delete this time slot?")) return;
 
       deleteButton.disabled = true;
       deleteButton.textContent = "Deleting...";
 
-      const { error } = await db
-        .from("tutoring_availability")
-        .delete()
-        .eq("id", id);
+      const { error } = await db.from("tutoring_availability").delete().eq("id", id);
 
       if (error) {
-        showAvailabilityMessage(
-          "Could not delete time slot: " + error.message,
-          true
-        );
-
+        showAvailabilityMessage("Could not delete time slot: " + error.message, true);
         deleteButton.disabled = false;
         deleteButton.textContent = "Delete";
         return;
       }
 
-      if (availabilityId.value === id) {
-        resetAvailabilityForm();
-      }
+      if (availabilityId.value === id) resetAvailabilityForm();
 
       showAvailabilityMessage("Time slot deleted.");
-
       await loadAvailability();
     }
   });
@@ -588,126 +500,107 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function loadBookings() {
     bookingsList.textContent = "Loading tutoring requests...";
-    showBookingMessage("");
+    showBookingMessage("Step 1 of 2: Retrieving booking records...");
 
-    const { data: bookings, error } = await db
-      .from("bookings")
-      .select(`
-        id,
-        student_id,
-        session_date,
-        session_time,
-        duration_minutes,
-        topic,
-        status,
-        created_at
-      `)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("Booking loading error:", error);
-      bookingsList.textContent = "Could not load tutoring requests.";
-      showBookingMessage(error.message, true);
-      return;
-    }
-
-    if (!bookings || bookings.length === 0) {
-      bookingsList.innerHTML =
-        '<div class="admin-empty">No tutoring requests have been submitted yet.</div>';
-      return;
-    }
-
-    const studentIds = [...new Set(bookings.map(item => item.student_id))];
-
-    const { data: profiles, error: profileError } = await db
-      .from("profiles")
-      .select("id, display_name")
-      .in("id", studentIds);
-
-    if (profileError) {
-      console.error("Booking profile loading error:", profileError);
-    }
-
-    const profileRows = profiles || [];
-
-    bookingsList.innerHTML = bookings.map(booking => {
-      const profile = profileRows.find(
-        item => item.id === booking.student_id
+    try {
+      const bookingResult = await withTimeout(
+        db.from("bookings")
+          .select("id, student_id, session_date, session_time, duration_minutes, topic, status, created_at")
+          .order("created_at", { ascending: false }),
+        "The bookings database query"
       );
 
-      const studentName = profile?.display_name || "Student";
-      const status = String(booking.status || "pending").toLowerCase();
+      if (bookingResult.error) {
+        throw new Error("Bookings query: " + bookingResult.error.message);
+      }
 
-      const canReview = status === "pending";
+      const bookings = bookingResult.data || [];
 
-      return `
-        <article class="booking-item">
-          <div class="admin-meta">
-            <strong>${escapeHTML(studentName)}</strong>
-            · Requested ${escapeHTML(new Date(booking.created_at).toLocaleString())}
-          </div>
+      if (bookings.length === 0) {
+        bookingsList.innerHTML =
+          '<div class="admin-empty">No tutoring requests have been submitted yet.</div>';
+        showBookingMessage("The bookings query worked. No requests were found.");
+        return;
+      }
 
-          <p>
-            <span class="status-pill ${statusClass(status)}">
-              ${escapeHTML(status)}
-            </span>
-          </p>
+      showBookingMessage("Step 2 of 2: Retrieving student names...");
 
-          <h3>${escapeHTML(booking.topic || "Tutoring session")}</h3>
+      const studentIds = [...new Set(
+        bookings.map(item => item.student_id).filter(Boolean)
+      )];
 
-          <p>
-            <strong>Date:</strong>
-            ${escapeHTML(formatDate(booking.session_date))}
-          </p>
+      let profiles = [];
 
-          <p>
-            <strong>Time:</strong>
-            ${escapeHTML(formatTime(booking.session_time))}
-          </p>
+      if (studentIds.length > 0) {
+        const profileResult = await withTimeout(
+          db.from("profiles")
+            .select("id, display_name")
+            .in("id", studentIds),
+          "The student profiles query"
+        );
 
-          <p>
-            <strong>Length:</strong>
-            ${escapeHTML(booking.duration_minutes)} minutes
-          </p>
+        if (profileResult.error) {
+          throw new Error("Profiles query: " + profileResult.error.message);
+        }
 
-          ${
-            canReview
-              ? `
-                <div class="availability-actions">
-                  <button
-                    type="button"
-                    class="approve-booking"
-                    data-id="${escapeHTML(booking.id)}">
-                    Approve
-                  </button>
+        profiles = profileResult.data || [];
+      }
 
-                  <button
-                    type="button"
-                    class="danger decline-booking"
-                    data-id="${escapeHTML(booking.id)}">
-                    Decline
-                  </button>
-                </div>
-              `
-              : ""
-          }
-        </article>
-      `;
-    }).join("");
+      bookingsList.innerHTML = bookings.map(booking => {
+        const profile = profiles.find(item => item.id === booking.student_id);
+        const studentName = profile?.display_name || "Student";
+        const status = String(booking.status || "pending").toLowerCase();
+
+        return `
+          <article class="booking-item">
+            <div class="admin-meta">
+              <strong>${escapeHTML(studentName)}</strong>
+              · Requested ${escapeHTML(new Date(booking.created_at).toLocaleString())}
+            </div>
+
+            <p>
+              <span class="status-pill ${statusClass(status)}">
+                ${escapeHTML(status)}
+              </span>
+            </p>
+
+            <h3>${escapeHTML(booking.topic || "Tutoring session")}</h3>
+
+            <p><strong>Date:</strong> ${escapeHTML(formatDate(booking.session_date))}</p>
+            <p><strong>Time:</strong> ${escapeHTML(formatTime(booking.session_time))}</p>
+            <p><strong>Length:</strong> ${escapeHTML(booking.duration_minutes)} minutes</p>
+
+            ${
+              status === "pending"
+                ? `
+                  <div class="availability-actions">
+                    <button type="button" class="approve-booking" data-id="${escapeHTML(booking.id)}">Approve</button>
+                    <button type="button" class="danger decline-booking" data-id="${escapeHTML(booking.id)}">Decline</button>
+                  </div>
+                `
+                : ""
+            }
+          </article>
+        `;
+      }).join("");
+
+      showBookingMessage(`${bookings.length} booking request(s) loaded successfully.`);
+    } catch (error) {
+      console.error("Booking loading error:", error);
+      bookingsList.textContent = "Could not finish loading tutoring requests.";
+      showBookingMessage(error.message || "An unknown booking-loading error occurred.", true);
+    }
   }
 
   async function updateBookingStatus(bookingId, newStatus, button) {
     const actionLabel = newStatus === "approved" ? "Approve" : "Decline";
 
-    if (!window.confirm(`${actionLabel} this tutoring request?`)) {
-      return;
-    }
+    if (!window.confirm(`${actionLabel} this tutoring request?`)) return;
 
     button.disabled = true;
     button.textContent = "Updating...";
 
     try {
-      // Only update a request that is still pending.
       const { data, error } = await db
         .from("bookings")
         .update({ status: newStatus })
@@ -718,9 +611,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (error) throw error;
 
       if (!data || data.length === 0) {
-        throw new Error(
-          "This request is no longer pending. Refresh the list."
-        );
+        throw new Error("This request is no longer pending. Refresh the list.");
       }
 
       showBookingMessage(
@@ -729,19 +620,10 @@ document.addEventListener("DOMContentLoaded", async () => {
           : "Booking declined. Its time is released for new requests."
       );
 
-      await Promise.all([
-        loadBookings(),
-        loadAvailability()
-      ]);
-
+      await Promise.all([loadBookings(), loadAvailability()]);
     } catch (error) {
       console.error("Booking status update error:", error);
-
-      showBookingMessage(
-        "Could not update booking: " + error.message,
-        true
-      );
-
+      showBookingMessage("Could not update booking: " + error.message, true);
       button.disabled = false;
       button.textContent = actionLabel;
     }
@@ -752,19 +634,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     const declineButton = event.target.closest(".decline-booking");
 
     if (approveButton) {
-      await updateBookingStatus(
-        approveButton.dataset.id,
-        "approved",
-        approveButton
-      );
+      await updateBookingStatus(approveButton.dataset.id, "approved", approveButton);
     }
 
     if (declineButton) {
-      await updateBookingStatus(
-        declineButton.dataset.id,
-        "declined",
-        declineButton
-      );
+      await updateBookingStatus(declineButton.dataset.id, "declined", declineButton);
     }
   });
 
@@ -796,7 +670,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const studentIds = [...new Set(questions.map(q => q.student_id))];
-
     let profiles = [];
 
     if (studentIds.length > 0) {
@@ -822,10 +695,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     questionsElement.innerHTML = questions.map(question => {
-      const profile = profiles.find(
-        p => p.id === question.student_id
-      );
-
+      const profile = profiles.find(p => p.id === question.student_id);
       const studentName = profile?.display_name || "Student";
 
       const questionAnswers = (answers || []).filter(
@@ -854,26 +724,15 @@ document.addEventListener("DOMContentLoaded", async () => {
           </span>
 
           <h3>${escapeHTML(question.topic || "General Biology")}</h3>
-
           <p>${escapeHTML(question.question)}</p>
-
           ${answerHTML}
 
-          <form class="admin-answer-form"
-            data-question-id="${escapeHTML(question.id)}">
-
+          <form class="admin-answer-form" data-question-id="${escapeHTML(question.id)}">
             <label>
-              <strong>
-                ${isAnswered ? "Add another response" : "Write your response"}
-              </strong>
+              <strong>${isAnswered ? "Add another response" : "Write your response"}</strong>
             </label>
 
-            <textarea
-              name="answer"
-              placeholder="Type your biology explanation here..."
-              required
-            ></textarea>
-
+            <textarea name="answer" placeholder="Type your biology explanation here..." required></textarea>
             <button type="submit">Send Answer</button>
           </form>
         </article>
@@ -883,7 +742,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   questionsElement.addEventListener("submit", async event => {
     const form = event.target.closest(".admin-answer-form");
-
     if (!form) return;
 
     event.preventDefault();
@@ -900,19 +758,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     submitButton.disabled = true;
     submitButton.textContent = "Sending...";
 
-    const { error: insertError } = await db
-      .from("answers")
-      .insert({
-        question_id: questionId,
-        answer
-      });
+    const { error: insertError } = await db.from("answers").insert({
+      question_id: questionId,
+      answer
+    });
 
     if (insertError) {
-      showMessage(
-        "Could not submit answer: " + insertError.message,
-        true
-      );
-
+      showMessage("Could not submit answer: " + insertError.message, true);
       submitButton.disabled = false;
       submitButton.textContent = "Send Answer";
       return;
@@ -963,7 +815,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   } catch (error) {
     console.error("Dashboard initialization failed:", error);
-
     showMessage("Dashboard error: " + error.message, true);
     showAvailabilityMessage("Dashboard error: " + error.message, true);
     showBookingMessage("Dashboard error: " + error.message, true);
