@@ -381,11 +381,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
 
+ 
   // ==================================================
   // 9. DASHBOARD TABS
   // ==================================================
-
-  const dashboardTabs = document.querySelectorAll(".dashboard-tab");
 
   const dashboardPanels = {
     overview: $("overviewPanel"),
@@ -395,24 +394,33 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   function switchDashboardTab(target) {
-    if (!dashboardPanels[target]) return;
+    const selectedPanel = dashboardPanels[target];
 
-    dashboardTabs.forEach(tab => {
-      const isActive = tab.dataset.tab === target;
+    if (!selectedPanel) {
+      console.error("Dashboard panel not found:", target);
+      return;
+    }
 
-      tab.classList.toggle("active", isActive);
-      tab.setAttribute("aria-selected", String(isActive));
+    // Update buttons
+    document.querySelectorAll(".dashboard-tab").forEach(tab => {
+      const active = tab.dataset.tab === target;
+
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
     });
 
+    // Show only the selected panel
     Object.entries(dashboardPanels).forEach(([name, panel]) => {
       if (!panel) return;
 
-      const isActive = name === target;
+      const active = name === target;
 
-      panel.hidden = !isActive;
-      panel.classList.toggle("active", isActive);
+      panel.hidden = !active;
+      panel.style.display = active ? "block" : "none";
+      panel.classList.toggle("active", active);
     });
 
+    // Load the information for the selected tab
     if (target === "saved") {
       loadSavedResources();
     }
@@ -427,13 +435,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  dashboardTabs.forEach(tab => {
-    tab.addEventListener("click", () => {
-      switchDashboardTab(tab.dataset.tab);
-    });
+  // Use delegated clicks so the tab buttons remain responsive
+  document.addEventListener("click", event => {
+    const tab = event.target.closest(".dashboard-tab");
+
+    if (!tab) return;
+
+    event.preventDefault();
+    switchDashboardTab(tab.dataset.tab);
   });
 
-  switchDashboardTab("overview");
+  // Start on Overview
+  Object.entries(dashboardPanels).forEach(([name, panel]) => {
+    if (!panel) return;
+
+    panel.hidden = name !== "overview";
+    panel.style.display = name === "overview" ? "block" : "none";
+  });
+
 
   // ==================================================
   // 10. ADMIN VERIFICATION
