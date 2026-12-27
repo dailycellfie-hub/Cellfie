@@ -155,10 +155,7 @@
       place-items: center;
     }
 
-    .calendar-day.other-month {
-      opacity: .35;
-    }
-
+    .calendar-day.other-month { opacity: .35; }
     .day-number { font-weight: 700; }
 
     .day-indicators {
@@ -204,7 +201,8 @@
     .selected-day-panel h3 { margin-top: 0; }
 
     .availability-item,
-    .admin-question {
+    .admin-question,
+    .booking-item {
       background: white;
       border: 1px solid var(--border);
       border-radius: 11px;
@@ -222,10 +220,28 @@
       font-weight: 700;
     }
 
-    .status-available { background: var(--green); color: #24643b; }
-    .status-unavailable { background: var(--gray); color: #555; }
-    .status-booked { background: var(--red); color: #963535; }
-    .status-happy { background: #eee4f8; color: #60458a; }
+    .status-available,
+    .status-approved {
+      background: var(--green);
+      color: #24643b;
+    }
+
+    .status-unavailable,
+    .status-pending {
+      background: var(--gray);
+      color: #555;
+    }
+
+    .status-booked,
+    .status-declined {
+      background: var(--red);
+      color: #963535;
+    }
+
+    .status-happy {
+      background: #eee4f8;
+      color: #60458a;
+    }
 
     .availability-form {
       display: grid;
@@ -330,7 +346,6 @@
 
   <section class="panel">
     <div class="calendar-layout">
-
       <div>
         <div class="calendar-heading">
           <button id="previousMonth" class="secondary" type="button" aria-label="Previous month">‹</button>
@@ -402,10 +417,28 @@
 
         <p id="availabilityMessage" class="admin-message" aria-live="polite"></p>
       </aside>
-
     </div>
   </section>
 
+  <!-- TUTORING REQUESTS -->
+  <section class="panel">
+    <div class="admin-topbar">
+      <div>
+        <h2>Tutoring Requests</h2>
+        <p class="section-description">
+          Review student requests and approve or decline sessions.
+        </p>
+      </div>
+      <button id="refreshBookings" class="secondary" type="button">
+        Refresh requests
+      </button>
+    </div>
+
+    <p id="bookingAdminMessage" class="admin-message" aria-live="polite"></p>
+    <div id="adminBookingsList">Loading tutoring requests...</div>
+  </section>
+
+  <!-- STUDENT QUESTIONS -->
   <section class="panel">
     <div class="admin-topbar">
       <div>
