@@ -380,23 +380,60 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+
   // ==================================================
   // 9. DASHBOARD TABS
   // ==================================================
 
-  document.querySelectorAll("[data-dashboard-tab]").forEach(tab => {
+  const dashboardTabs = document.querySelectorAll(".dashboard-tab");
+
+  const dashboardPanels = {
+    overview: $("overviewPanel"),
+    saved: $("savedPanel"),
+    activity: $("activityPanel"),
+    profile: $("profilePanel")
+  };
+
+  function switchDashboardTab(target) {
+    if (!dashboardPanels[target]) return;
+
+    dashboardTabs.forEach(tab => {
+      const isActive = tab.dataset.tab === target;
+
+      tab.classList.toggle("active", isActive);
+      tab.setAttribute("aria-selected", String(isActive));
+    });
+
+    Object.entries(dashboardPanels).forEach(([name, panel]) => {
+      if (!panel) return;
+
+      const isActive = name === target;
+
+      panel.hidden = !isActive;
+      panel.classList.toggle("active", isActive);
+    });
+
+    if (target === "saved") {
+      loadSavedResources();
+    }
+
+    if (target === "activity") {
+      loadDashboardActivity();
+    }
+
+    if (target === "overview") {
+      loadBadgeCollection();
+      loadBookingHistory();
+    }
+  }
+
+  dashboardTabs.forEach(tab => {
     tab.addEventListener("click", () => {
-      const target = tab.dataset.dashboardTab;
-
-      document.querySelectorAll("[data-dashboard-tab]").forEach(item => {
-        item.classList.toggle("active", item === tab);
-      });
-
-      document.querySelectorAll("[data-dashboard-panel]").forEach(panel => {
-        panel.hidden = panel.dataset.dashboardPanel !== target;
-      });
+      switchDashboardTab(tab.dataset.tab);
     });
   });
+
+  switchDashboardTab("overview");
 
   // ==================================================
   // 10. ADMIN VERIFICATION
