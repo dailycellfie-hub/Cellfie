@@ -155,7 +155,10 @@
       place-items: center;
     }
 
-    .calendar-day.other-month { opacity: .35; }
+    .calendar-day.other-month {
+      opacity: .35;
+    }
+
     .day-number { font-weight: 700; }
 
     .day-indicators {
@@ -202,7 +205,7 @@
 
     .availability-item,
     .admin-question,
-    .booking-item {
+    .booking-request {
       background: white;
       border: 1px solid var(--border);
       border-radius: 11px;
@@ -210,7 +213,8 @@
       margin: 12px 0;
     }
 
-    .availability-item p { margin: 7px 0; }
+    .availability-item p,
+    .booking-request p { margin: 7px 0; }
 
     .status-pill {
       display: inline-block;
@@ -220,28 +224,10 @@
       font-weight: 700;
     }
 
-    .status-available,
-    .status-approved {
-      background: var(--green);
-      color: #24643b;
-    }
-
-    .status-unavailable,
-    .status-pending {
-      background: var(--gray);
-      color: #555;
-    }
-
-    .status-booked,
-    .status-declined {
-      background: var(--red);
-      color: #963535;
-    }
-
-    .status-happy {
-      background: #eee4f8;
-      color: #60458a;
-    }
+    .status-available { background: var(--green); color: #24643b; }
+    .status-unavailable { background: var(--gray); color: #555; }
+    .status-booked { background: var(--red); color: #963535; }
+    .status-happy { background: #eee4f8; color: #60458a; }
 
     .availability-form {
       display: grid;
@@ -273,6 +259,28 @@
       flex-wrap: wrap;
       gap: 7px;
       margin-top: 12px;
+    }
+
+    .booking-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .booking-status-pending {
+      background: #fff1d6;
+      color: #805800;
+    }
+
+    .booking-status-approved {
+      background: var(--green);
+      color: #24643b;
+    }
+
+    .booking-status-declined {
+      background: var(--red);
+      color: #963535;
     }
 
     .admin-message {
@@ -344,8 +352,10 @@
 
   <hr>
 
+  <!-- TUTORING AVAILABILITY CALENDAR -->
   <section class="panel">
     <div class="calendar-layout">
+
       <div>
         <div class="calendar-heading">
           <button id="previousMonth" class="secondary" type="button" aria-label="Previous month">‹</button>
@@ -417,25 +427,30 @@
 
         <p id="availabilityMessage" class="admin-message" aria-live="polite"></p>
       </aside>
+
     </div>
   </section>
 
-  <!-- TUTORING REQUESTS -->
+  <!-- TUTORING BOOKING REQUESTS -->
   <section class="panel">
     <div class="admin-topbar">
       <div>
-        <h2>Tutoring Requests</h2>
+        <h2>Tutoring Booking Requests</h2>
         <p class="section-description">
-          Review student requests and approve or decline sessions.
+          Review student tutoring requests and approve or decline them.
         </p>
       </div>
+
       <button id="refreshBookings" class="secondary" type="button">
-        Refresh requests
+        Refresh
       </button>
     </div>
 
     <p id="bookingAdminMessage" class="admin-message" aria-live="polite"></p>
-    <div id="adminBookingsList">Loading tutoring requests...</div>
+
+    <div id="adminBookingsList">
+      Loading booking requests...
+    </div>
   </section>
 
   <!-- STUDENT QUESTIONS -->
