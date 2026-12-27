@@ -3,7 +3,7 @@
   CELLFIE FRONT END
   Student accounts + separate admin dashboard.
   AI tutor removed. Students receive manual responses.
-  Weekly biology challenges connected to Supabase.
+  Weekly biology challenges and leaderboard connected to Supabase.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -231,7 +231,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     showChallengeUnavailable();
     showBirthdayUnavailable();
-    showLeaderboardUnavailable();
+    showLeaderboardUnavailable("Log in to view the leaderboard.");
 
     resetBookingTimeOptions("Log in and choose a date first.");
   }
@@ -1494,6 +1494,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     activeChallenge = null;
     activeChallengeQuestions = [];
+
+    showLeaderboardUnavailable(
+      "The leaderboard will appear when a challenge is available."
+    );
   }
 
   function showChallengeError(message) {
@@ -1549,10 +1553,17 @@ document.addEventListener("DOMContentLoaded", () => {
           <p>There isn't a published biology challenge available this week. Check back soon!</p>
         `;
 
+        showLeaderboardUnavailable(
+          "There is no active challenge to rank yet."
+        );
+
         return;
       }
 
       activeChallenge = challenge;
+
+      // Load the leaderboard for this active challenge.
+      loadChallengeLeaderboard(challenge.id);
 
       const { data: questions, error: questionsError } = await db
         .from("challenge_questions")
@@ -1765,6 +1776,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderCompletedChallenge(activeChallenge, savedAttempt);
 
+      // Refresh rankings after a successful submission.
+      await loadChallengeLeaderboard(activeChallenge.id);
+
       setMessage(
         "challengeMessage",
         "Your challenge has been submitted and graded successfully!"
@@ -1785,6 +1799,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (existingAttempt) {
           renderCompletedChallenge(activeChallenge, existingAttempt);
+
+          await loadChallengeLeaderboard(activeChallenge.id);
 
           setMessage(
             "challengeMessage",
@@ -1867,28 +1883,163 @@ document.addEventListener("DOMContentLoaded", () => {
     setMessage("challengeMessage", "Your score has been saved.");
   }
 
-  function showLeaderboardUnavailable() {
-    const container = $("leaderboard");
-
-    if (container) {
-      container.innerHTML = `
-        <p class="small-note">
-          The leaderboard will be available in a future update.
-        </p>
-      `;
-    }
-  }
-
-  // Allow students to retry loading if the initial request fails.
-  document.addEventListener("click", event => {
-    if (event.target.closest("#retryChallengeButton")) {
-      loadWeeklyChallenge();
-    }
-  });
-
   // ==================================================
   // 23. LEADERBOARD
   // ==================================================
+
+  function showLeaderboardUnavailable(
+    message = "The leaderboard will appear when a challenge is available."
+  ) {
+    const container = $("leaderboard");
+
+    if (!container) return;
+
+    container.innerHTML = `
+      <h4>Weekly Challenge Leaderboard</h4>
+      <p class="small-note">${escapeHtml(message)}</p>
+    `;
+  }
+
+  async function loadChallengeLeaderboard(challengeId) {
+    const container = $("leaderboard");
+
+    if (!container) return;
+
+    if (!db || !currentUser) {
+      showLeaderboardUnavailable("Log in to view the leaderboard.");
+      return;
+    }
+
+    container.innerHTML = `
+      <h4>Weekly Challenge Leaderboard</h4>
+      <p>Loading rankings...</p>
+    `;
+
+    try {
+      const { data, error } = await db.rpc(
+        "get_challenge_leaderboard",
+        {
+          p_challenge_id: challengeId
+        }
+      );
+
+      if (error) throw error;
+
+      const rankings = data || [];
+
+      if (!rankings.length) {
+        container.innerHTML = `
+          <h4>Weekly Challenge Leaderboard</h4>
+          <p>No students have submitted this week's challenge yet.</p>
+          <button type="button" id="refreshLeaderboardButton">
+            Refresh leaderboard
+          </button>
+        `;
+
+        $("refreshLeaderboardButton")?.addEventListener(
+          "click",
+          () => loadChallengeLeaderboard(challengeId)
+        );
+
+        return;
+      }
+
+      const topTen = rankings.filter(
+        student => Number(student.rank_position) <= 10
+      );
+
+      const yourRanking = rankings.find(
+        student => student.is_you === true
+      );
+
+      container.innerHTML = `
+        <div class="leaderboard-heading">
+          <h4>Weekly Challenge Leaderboard</h4>
+          <p class="small-note">
+            Rankings are based on score. Earlier submissions win ties.
+          </p>
+        </div>
+
+        <ol class="leaderboard-list" style="list-style: none; padding: 0;">
+          ${topTen.map(student => `
+            <li class="leaderboard-item"
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+                padding: 12px;
+                margin: 8px 0;
+                border: 1px solid #e8deef;
+                border-radius: 10px;
+                ${student.is_you ? "background: #f1eafa;" : ""}
+              ">
+
+              <span>
+                <strong>#${escapeHtml(student.rank_position)}</strong>
+                ${escapeHtml(student.display_name)}
+                ${student.is_you ? "<strong>(You)</strong>" : ""}
+              </span>
+
+              <strong>
+                ${escapeHtml(student.score)} / 10
+              </strong>
+
+            </li>
+          `).join("")}
+        </ol>
+
+        ${
+          yourRanking && Number(yourRanking.rank_position) > 10
+            ? `
+              <div class="your-leaderboard-rank"
+                style="
+                  border: 1px solid #e8deef;
+                  border-radius: 10px;
+                  padding: 14px;
+                  margin-top: 14px;
+                  background: #f1eafa;
+                ">
+                <h5>Your ranking</h5>
+                <p>
+                  <strong>#${escapeHtml(yourRanking.rank_position)}</strong>
+                  ${escapeHtml(yourRanking.display_name)}
+                  (You)
+                  ·
+                  <strong>${escapeHtml(yourRanking.score)} / 10</strong>
+                </p>
+              </div>
+            `
+            : ""
+        }
+
+        <button type="button" id="refreshLeaderboardButton">
+          Refresh leaderboard
+        </button>
+      `;
+
+      $("refreshLeaderboardButton")?.addEventListener(
+        "click",
+        () => loadChallengeLeaderboard(challengeId)
+      );
+
+    } catch (error) {
+      console.error("Leaderboard loading error:", error);
+
+      container.innerHTML = `
+        <h4>Weekly Challenge Leaderboard</h4>
+        <p>We couldn't load the rankings.</p>
+        <button type="button" id="refreshLeaderboardButton">
+          Try again
+        </button>
+      `;
+
+      $("refreshLeaderboardButton")?.addEventListener(
+        "click",
+        () => loadChallengeLeaderboard(challengeId)
+      );
+    }
+  }
 
   showLeaderboardUnavailable();
 
