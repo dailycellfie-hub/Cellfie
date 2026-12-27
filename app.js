@@ -16,7 +16,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const SUPABASE_ANON_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
   const ADMIN_PAGE = "admin.html";
-
   const $ = (id) => document.getElementById(id);
 
   let db = null;
@@ -124,6 +123,39 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function timeToMinutes(value) {
+    const parts = String(value || "").split(":");
+
+    if (parts.length < 2) return null;
+
+    const hours = Number(parts[0]);
+    const minutes = Number(parts[1]);
+
+    if (
+      !Number.isInteger(hours) ||
+      !Number.isInteger(minutes) ||
+      hours < 0 ||
+      hours > 23 ||
+      minutes < 0 ||
+      minutes > 59
+    ) {
+      return null;
+    }
+
+    return hours * 60 + minutes;
+  }
+
+  function minutesToTime(totalMinutes) {
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    return (
+      String(hours).padStart(2, "0") +
+      ":" +
+      String(minutes).padStart(2, "0")
+    );
+  }
+
   function setButtonLoading(button, loading, loadingText = "Please wait...") {
     if (!button) return;
 
@@ -184,6 +216,8 @@ document.addEventListener("DOMContentLoaded", () => {
     showChallengeUnavailable();
     showBirthdayUnavailable();
     showLeaderboardUnavailable();
+
+    resetBookingTimeOptions("Log in and choose a date first.");
   }
 
   function showDashboard(profile) {
@@ -998,8 +1032,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 21. TUTORING BOOKING REQUESTS
+  // 21. TUTORING AVAILABILITY AND BOOKING
   // ==================================================
+
+  function resetBookingTimeOptions(message = "Choose a date and session length first.") {
+    const timeSelect = $("sessionTime");
+
+    if (!timeSelect) return;
+
+    timeSelect.innerHTML = "";
+
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = message;
+    option.disabled = true;
+    option.selected = true;
+
+    timeSelect.appendChild(option);
+    timeSelect.disabled = true;
+  }
 
   function setMinimumBookingDate() {
     const dateInput = $("sessionDate");
@@ -1015,21 +1066,157 @@ document.addEventListener("DOMContentLoaded", () => {
     dateInput.min = localDate;
   }
 
+  async function loadAvailableBookingTimes() {
+    const date = $("sessionDate")?.value || "";
+    const duration = Number($("sessionLength")?.value);
+    const timeSelect = $("sessionTime");
+
+    if (!timeSelect) return;
+
+    resetBookingTimeOptions();
+
+    if (!date) {
+      setMessage("bookingMessage", "Choose a date first.");
+      return;
+    }
+
+    if (![60, 90].includes(duration)) {
+      setMessage("bookingMessage", "Choose a session length.");
+      return;
+    }
+
+    if (!requireLogin("bookingMessage", "tutoring bookings")) {
+      resetBookingTimeOptions("Log in to view available times.");
+      return;
+    }
+
+    const selectedDate = new Date(date + "T00:00:00");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (selectedDate < today) {
+      resetBookingTimeOptions("Choose a future date.");
+      setMessage("bookingMessage", "Choose a future date.", true);
+      return;
+    }
+
+    timeSelect.disabled = true;
+
+    const loadingOption = document.createElement("option");
+    loadingOption.value = "";
+    loadingOption.textContent = "Loading available times...";
+    loadingOption.disabled = true;
+    loadingOption.selected = true;
+    timeSelect.innerHTML = "";
+    timeSelect.appendChild(loadingOption);
+
+    try {
+      const { data: windows, error } = await db
+        .from("tutoring_availability")
+        .select("start_time,end_time,status,price_type")
+        .eq("slot_date", date)
+        .eq("status", "available")
+        .order("start_time", { ascending: true });
+
+      if (error) throw error;
+
+      const availableTimes = new Map();
+
+      (windows || []).forEach(window => {
+        const start = timeToMinutes(window.start_time);
+        const end = timeToMinutes(window.end_time);
+
+        if (start === null || end === null || end <= start) {
+          return;
+        }
+
+        // Offer start times every 30 minutes.
+        // The entire selected session must fit inside the window.
+        for (
+          let time = start;
+          time + duration <= end;
+          time += 30
+        ) {
+          const timeValue = minutesToTime(time);
+
+          // If overlapping windows exist, preserve Happy Hour
+          // only when at least one matching window marks it.
+          const existing = availableTimes.get(timeValue);
+
+          const isHappyHour =
+            window.price_type === "happy_hour" ||
+            existing?.isHappyHour === true;
+
+          availableTimes.set(timeValue, { isHappyHour });
+        }
+      });
+
+      const sortedTimes = [...availableTimes.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]));
+
+      timeSelect.innerHTML = "";
+
+      if (!sortedTimes.length) {
+        resetBookingTimeOptions("No available times for this date and length.");
+        setMessage(
+          "bookingMessage",
+          "There are no available times for that date and session length."
+        );
+        return;
+      }
+
+      const prompt = document.createElement("option");
+      prompt.value = "";
+      prompt.textContent = "Choose an available time";
+      prompt.disabled = true;
+      prompt.selected = true;
+      timeSelect.appendChild(prompt);
+
+      sortedTimes.forEach(([time, details]) => {
+        const option = document.createElement("option");
+        option.value = time;
+
+        const label = formatTime(time);
+
+        option.textContent = details.isHappyHour
+          ? `${label} · Happy Hour availability`
+          : label;
+
+        timeSelect.appendChild(option);
+      });
+
+      timeSelect.disabled = false;
+
+      setMessage(
+        "bookingMessage",
+        "Choose one of the available start times."
+      );
+
+    } catch (error) {
+      console.error("Availability loading error:", error);
+
+      resetBookingTimeOptions("Could not load available times.");
+
+      setMessage(
+        "bookingMessage",
+        error.message || "Could not load available times.",
+        true
+      );
+    }
+  }
+
   setMinimumBookingDate();
+  resetBookingTimeOptions();
 
-  $("sessionDate")?.addEventListener("change", () => {
-    setMessage(
-      "bookingMessage",
-      "Choose a preferred time. Your request will remain pending until reviewed."
-    );
-  });
+  $("sessionDate")?.addEventListener(
+    "change",
+    loadAvailableBookingTimes
+  );
 
-  $("sessionLength")?.addEventListener("change", () => {
-    setMessage(
-      "bookingMessage",
-      "Your selected session length will be included in the request."
-    );
-  });
+  $("sessionLength")?.addEventListener(
+    "change",
+    loadAvailableBookingTimes
+  );
 
   $("bookingForm")?.addEventListener("submit", async event => {
     event.preventDefault();
@@ -1044,7 +1231,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!sessionDate || !sessionTime || !topic) {
       return setMessage(
         "bookingMessage",
-        "Complete the date, preferred time, and tutoring topic.",
+        "Complete the date, available time, and tutoring topic.",
         true
       );
     }
@@ -1059,7 +1246,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const selectedDate = new Date(sessionDate + "T00:00:00");
     const today = new Date();
-
     today.setHours(0, 0, 0, 0);
 
     if (selectedDate < today) {
@@ -1090,10 +1276,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (error) throw error;
 
       $("bookingForm").reset();
+      resetBookingTimeOptions();
 
       setMessage(
         "bookingMessage",
-        "Your tutoring request has been submitted and your selected time is reserved while the request is pending review."
+        "Your tutoring request has been submitted. Your selected time is reserved while the request is pending review."
       );
 
       await loadBookingHistory();
@@ -1106,6 +1293,10 @@ document.addEventListener("DOMContentLoaded", () => {
         error.message || "Could not submit booking request.",
         true
       );
+
+      // Refresh the list in case another student reserved
+      // the selected time before this request was submitted.
+      await loadAvailableBookingTimes();
 
     } finally {
       setButtonLoading(button, false);
