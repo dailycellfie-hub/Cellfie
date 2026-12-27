@@ -26,7 +26,6 @@ document.addEventListener("DOMContentLoaded", () => {
   let resourcesCache = [];
   let savedResourceIds = new Set();
 
-  // A single shared promise prevents overlapping session checks.
   let sessionRefreshPromise = null;
   let authInitialized = false;
   let authChangeTimer = null;
@@ -400,7 +399,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function refreshSession() {
     if (!db) return Promise.resolve();
 
-    // Return the existing check instead of starting another one.
     if (sessionRefreshPromise) {
       return sessionRefreshPromise;
     }
@@ -418,11 +416,8 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
-        // Check admin permissions before loading the student dashboard.
         const administrator = await checkAdminStatus();
 
-        // Only the homepage redirects administrators.
-        // admin.html does not load this file.
         if (administrator) {
           window.location.replace(ADMIN_PAGE);
           return;
@@ -1068,23 +1063,29 @@ document.addEventListener("DOMContentLoaded", () => {
     today.setHours(0, 0, 0, 0);
 
     if (selectedDate < today) {
-      return setMessage("bookingMessage", "Choose a future date.", true);
+      return setMessage(
+        "bookingMessage",
+        "Choose a future date.",
+        true
+      );
     }
 
-    const button = $("bookingForm").querySelector('button[type="submit"]');
+    const button = $("bookingForm").querySelector(
+      'button[type="submit"]'
+    );
 
     setButtonLoading(button, true, "Sending request...");
 
     try {
-      const { error } = await db
-        .from("bookings")
-        .insert({
-          student_id: currentUser.id,
-          session_date: sessionDate,
-          session_time: sessionTime,
-          duration_minutes: durationMinutes,
-          topic
-        });
+      const { error } = await db.rpc(
+        "create_booking_request",
+        {
+          p_session_date: sessionDate,
+          p_session_time: sessionTime,
+          p_duration_minutes: durationMinutes,
+          p_topic: topic
+        }
+      );
 
       if (error) throw error;
 
@@ -1092,12 +1093,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
       setMessage(
         "bookingMessage",
-        "Your tutoring request has been submitted and is pending review. This does not confirm a booking or process payment."
+        "Your tutoring request has been submitted and your selected time is reserved while the request is pending review."
       );
 
       await loadBookingHistory();
 
     } catch (error) {
+      console.error("Booking submission error:", error);
+
       setMessage(
         "bookingMessage",
         error.message || "Could not submit booking request.",
@@ -1178,12 +1181,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==================================================
 
   function scheduleSessionRefresh() {
-    // Cancel an older scheduled refresh.
     if (authChangeTimer !== null) {
       clearTimeout(authChangeTimer);
     }
 
-    // Run after Supabase finishes its authentication callback.
     authChangeTimer = setTimeout(() => {
       authChangeTimer = null;
       refreshSession();
@@ -1204,8 +1205,6 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
   } else {
-    // Listen for authentication changes.
-    // Never run asynchronous Supabase calls inside this callback.
     db.auth.onAuthStateChange((event, session) => {
       if (!authInitialized) return;
 
@@ -1223,13 +1222,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    // Perform exactly one initial session check.
     refreshSession().finally(() => {
       authInitialized = true;
     });
   }
 
-  // Initial resource filtering only.
   filterResources();
 
 });
