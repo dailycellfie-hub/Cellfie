@@ -44,6 +44,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const cancelEditButton = document.getElementById("cancelAvailabilityEdit");
   const availabilityFormHeading = document.getElementById("availabilityFormHeading");
 
+  const bookingsList = document.getElementById("adminBookingsList");
+  const bookingAdminMessage = document.getElementById("bookingAdminMessage");
+  const refreshBookingsButton = document.getElementById("refreshBookings");
+
   // ==========================================
   // 3. STATE
   // ==========================================
@@ -121,6 +125,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     availabilityMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
+  function showBookingMessage(message, isError = false) {
+    bookingAdminMessage.textContent = message;
+    bookingAdminMessage.style.color = isError ? "#b42318" : "#39734a";
+  }
+
   function resetAvailabilityForm() {
     availabilityForm.reset();
     availabilityId.value = "";
@@ -130,6 +139,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     saveAvailabilityButton.textContent = "Add time slot";
     availabilityFormHeading.textContent = "Add a time slot";
     cancelEditButton.hidden = true;
+  }
+
+  function statusClass(status) {
+    if (status === "approved") return "status-approved";
+    if (status === "declined") return "status-declined";
+    return "status-pending";
   }
 
   // ==========================================
@@ -148,6 +163,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       questionsElement.textContent = "Login required.";
       calendarGrid.textContent = "Login required.";
+      bookingsList.textContent = "Login required.";
 
       return false;
     }
@@ -167,6 +183,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       questionsElement.textContent = "Administrator permissions required.";
       calendarGrid.textContent = "Administrator permissions required.";
+      bookingsList.textContent = "Administrator permissions required.";
 
       return false;
     }
@@ -329,7 +346,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         booked: "Booked"
       };
 
-      const statusClass = {
+      const slotStatusClass = {
         available: "status-available",
         unavailable: "status-unavailable",
         booked: "status-booked"
@@ -347,7 +364,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </p>
 
           <p>
-            <span class="status-pill ${statusClass[slot.status] || "status-unavailable"}">
+            <span class="status-pill ${slotStatusClass[slot.status] || "status-unavailable"}">
               ${escapeHTML(statusLabels[slot.status] || slot.status)}
             </span>
           </p>
@@ -566,7 +583,195 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 12. STUDENT QUESTIONS
+  // 12. TUTORING REQUESTS
+  // ==========================================
+
+  async function loadBookings() {
+    bookingsList.textContent = "Loading tutoring requests...";
+    showBookingMessage("");
+
+    const { data: bookings, error } = await db
+      .from("bookings")
+      .select(`
+        id,
+        student_id,
+        session_date,
+        session_time,
+        duration_minutes,
+        topic,
+        status,
+        created_at
+      `)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Booking loading error:", error);
+      bookingsList.textContent = "Could not load tutoring requests.";
+      showBookingMessage(error.message, true);
+      return;
+    }
+
+    if (!bookings || bookings.length === 0) {
+      bookingsList.innerHTML =
+        '<div class="admin-empty">No tutoring requests have been submitted yet.</div>';
+      return;
+    }
+
+    const studentIds = [...new Set(bookings.map(item => item.student_id))];
+
+    const { data: profiles, error: profileError } = await db
+      .from("profiles")
+      .select("id, display_name")
+      .in("id", studentIds);
+
+    if (profileError) {
+      console.error("Booking profile loading error:", profileError);
+    }
+
+    const profileRows = profiles || [];
+
+    bookingsList.innerHTML = bookings.map(booking => {
+      const profile = profileRows.find(
+        item => item.id === booking.student_id
+      );
+
+      const studentName = profile?.display_name || "Student";
+      const status = String(booking.status || "pending").toLowerCase();
+
+      const canReview = status === "pending";
+
+      return `
+        <article class="booking-item">
+          <div class="admin-meta">
+            <strong>${escapeHTML(studentName)}</strong>
+            · Requested ${escapeHTML(new Date(booking.created_at).toLocaleString())}
+          </div>
+
+          <p>
+            <span class="status-pill ${statusClass(status)}">
+              ${escapeHTML(status)}
+            </span>
+          </p>
+
+          <h3>${escapeHTML(booking.topic || "Tutoring session")}</h3>
+
+          <p>
+            <strong>Date:</strong>
+            ${escapeHTML(formatDate(booking.session_date))}
+          </p>
+
+          <p>
+            <strong>Time:</strong>
+            ${escapeHTML(formatTime(booking.session_time))}
+          </p>
+
+          <p>
+            <strong>Length:</strong>
+            ${escapeHTML(booking.duration_minutes)} minutes
+          </p>
+
+          ${
+            canReview
+              ? `
+                <div class="availability-actions">
+                  <button
+                    type="button"
+                    class="approve-booking"
+                    data-id="${escapeHTML(booking.id)}">
+                    Approve
+                  </button>
+
+                  <button
+                    type="button"
+                    class="danger decline-booking"
+                    data-id="${escapeHTML(booking.id)}">
+                    Decline
+                  </button>
+                </div>
+              `
+              : ""
+          }
+        </article>
+      `;
+    }).join("");
+  }
+
+  async function updateBookingStatus(bookingId, newStatus, button) {
+    const actionLabel = newStatus === "approved" ? "Approve" : "Decline";
+
+    if (!window.confirm(`${actionLabel} this tutoring request?`)) {
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Updating...";
+
+    try {
+      // Only update a request that is still pending.
+      const { data, error } = await db
+        .from("bookings")
+        .update({ status: newStatus })
+        .eq("id", bookingId)
+        .eq("status", "pending")
+        .select("id,status");
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "This request is no longer pending. Refresh the list."
+        );
+      }
+
+      showBookingMessage(
+        newStatus === "approved"
+          ? "Booking approved successfully."
+          : "Booking declined. Its time is released for new requests."
+      );
+
+      await Promise.all([
+        loadBookings(),
+        loadAvailability()
+      ]);
+
+    } catch (error) {
+      console.error("Booking status update error:", error);
+
+      showBookingMessage(
+        "Could not update booking: " + error.message,
+        true
+      );
+
+      button.disabled = false;
+      button.textContent = actionLabel;
+    }
+  }
+
+  bookingsList.addEventListener("click", async event => {
+    const approveButton = event.target.closest(".approve-booking");
+    const declineButton = event.target.closest(".decline-booking");
+
+    if (approveButton) {
+      await updateBookingStatus(
+        approveButton.dataset.id,
+        "approved",
+        approveButton
+      );
+    }
+
+    if (declineButton) {
+      await updateBookingStatus(
+        declineButton.dataset.id,
+        "declined",
+        declineButton
+      );
+    }
+  });
+
+  refreshBookingsButton.addEventListener("click", loadBookings);
+
+  // ==========================================
+  // 13. STUDENT QUESTIONS
   // ==========================================
 
   async function loadQuestions() {
@@ -732,7 +937,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 13. REFRESH AND LOGOUT
+  // 14. REFRESH AND LOGOUT
   // ==========================================
 
   refreshButton.addEventListener("click", loadQuestions);
@@ -743,7 +948,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 14. START DASHBOARD
+  // 15. START DASHBOARD
   // ==========================================
 
   try {
@@ -752,7 +957,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (allowed) {
       await Promise.all([
         loadQuestions(),
-        loadAvailability()
+        loadAvailability(),
+        loadBookings()
       ]);
     }
   } catch (error) {
@@ -760,5 +966,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     showMessage("Dashboard error: " + error.message, true);
     showAvailabilityMessage("Dashboard error: " + error.message, true);
+    showBookingMessage("Dashboard error: " + error.message, true);
   }
 });
