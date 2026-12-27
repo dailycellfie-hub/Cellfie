@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -29,9 +30,9 @@
     }
 
     .admin-page {
-      width: min(1000px, 92%);
-      margin: 40px auto;
-      padding: 20px;
+      width: min(1250px, 94%);
+      margin: 35px auto;
+      padding: 15px;
     }
 
     .admin-topbar {
@@ -40,10 +41,10 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 15px;
-      margin-bottom: 30px;
+      margin-bottom: 25px;
     }
 
-    h1, h2 {
+    h1, h2, h3 {
       color: var(--deep-purple);
     }
 
@@ -68,6 +69,11 @@
       opacity: .88;
     }
 
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
     .secondary {
       background: var(--pink);
       color: var(--deep-purple);
@@ -84,13 +90,29 @@
       margin: 25px 0;
     }
 
-    .admin-question {
+    .admin-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .admin-section {
+      min-width: 0;
       background: var(--white);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 15px;
       padding: 22px;
-      margin: 18px 0;
       box-shadow: 0 3px 12px rgba(0,0,0,.04);
+    }
+
+    .admin-question,
+    .availability-item {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin: 16px 0;
     }
 
     .admin-question textarea {
@@ -134,7 +156,7 @@
     }
 
     .admin-empty {
-      padding: 35px;
+      padding: 25px;
       text-align: center;
       background: #f8f6fa;
       border-radius: 12px;
@@ -142,6 +164,61 @@
 
     #adminEmail {
       color: var(--muted);
+    }
+
+    .availability-form {
+      display: grid;
+      gap: 12px;
+    }
+
+    .availability-form label {
+      display: block;
+      font-weight: 600;
+      color: var(--deep-purple);
+      margin-bottom: 5px;
+    }
+
+    .availability-form input,
+    .availability-form select {
+      display: block;
+      width: 100%;
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: white;
+      color: var(--text);
+      font: inherit;
+    }
+
+    .availability-form button {
+      margin-top: 8px;
+    }
+
+    .availability-item h3 {
+      margin-top: 0;
+    }
+
+    .availability-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .danger {
+      background: #f8e5e5;
+      color: #9d3030;
+    }
+
+    .small-note {
+      color: var(--muted);
+      font-size: .88rem;
+    }
+
+    @media (max-width: 800px) {
+      .admin-layout {
+        grid-template-columns: 1fr;
+      }
     }
 
     @media (max-width: 600px) {
@@ -163,7 +240,7 @@
     <div class="admin-topbar">
       <div>
         <h1>Cellfie Admin Dashboard</h1>
-        <p>Manage and answer student biology questions.</p>
+        <p>Manage student questions and tutoring availability.</p>
         <p id="adminEmail"></p>
       </div>
 
@@ -178,18 +255,117 @@
 
     <hr>
 
-    <div class="admin-topbar">
-      <h2>Student Questions</h2>
+    <div class="admin-layout">
 
-      <button id="refreshAdminQuestions" class="button primary" type="button">
-        Refresh
-      </button>
-    </div>
+      <!-- STUDENT QUESTIONS -->
 
-    <p id="adminMessage" class="admin-message" aria-live="polite"></p>
+      <section class="admin-section">
+        <div class="admin-topbar">
+          <h2>Student Questions</h2>
 
-    <div id="adminQuestionsList">
-      Loading questions...
+          <button id="refreshAdminQuestions"
+            class="button primary"
+            type="button">
+            Refresh
+          </button>
+        </div>
+
+        <p id="adminMessage"
+          class="admin-message"
+          aria-live="polite"></p>
+
+        <div id="adminQuestionsList">
+          Loading questions...
+        </div>
+      </section>
+
+      <!-- TUTORING AVAILABILITY -->
+
+      <section class="admin-section">
+        <h2>Tutoring Availability</h2>
+
+        <p class="small-note">
+          Add and manage the dates and times students can request tutoring.
+        </p>
+
+        <hr>
+
+        <h3>Add Availability</h3>
+
+        <form id="availabilityForm" class="availability-form">
+
+          <div>
+            <label for="availabilityDate">Date</label>
+            <input
+              type="date"
+              id="availabilityDate"
+              required
+            >
+          </div>
+
+          <div>
+            <label for="availabilityStart">Start time</label>
+            <input
+              type="time"
+              id="availabilityStart"
+              required
+            >
+          </div>
+
+          <div>
+            <label for="availabilityEnd">End time</label>
+            <input
+              type="time"
+              id="availabilityEnd"
+              required
+            >
+          </div>
+
+          <div>
+            <label for="availabilityStatus">Availability status</label>
+            <select id="availabilityStatus" required>
+              <option value="available">Available</option>
+              <option value="unavailable">Unavailable / Blocked</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="availabilityPrice">Pricing</label>
+            <select id="availabilityPrice" required>
+              <option value="regular">Regular pricing</option>
+              <option value="happy_hour">Happy Hour pricing</option>
+            </select>
+          </div>
+
+          <button type="submit" class="button primary">
+            Add Availability
+          </button>
+
+        </form>
+
+        <p id="availabilityMessage"
+          class="admin-message"
+          aria-live="polite"></p>
+
+        <hr>
+
+        <div class="admin-topbar">
+          <h3>Scheduled Availability</h3>
+
+          <button
+            id="refreshAvailability"
+            class="button secondary"
+            type="button">
+            Refresh
+          </button>
+        </div>
+
+        <div id="availabilityList">
+          Availability will appear here.
+        </div>
+
+      </section>
+
     </div>
 
   </main>
