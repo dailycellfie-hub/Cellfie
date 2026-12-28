@@ -1,4 +1,3 @@
-
 /*
   CELLFIE FRONT END
   Student accounts + separate admin dashboard.
@@ -35,7 +34,6 @@ document.addEventListener("DOMContentLoaded", () => {
   let activeChallengeQuestions = [];
   let challengeSubmitting = false;
 
-  // Birthday reward state
   let birthdayPrizes = [];
   let birthdayRewards = [];
   let birthdaySpinInProgress = false;
@@ -2595,12 +2593,14 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
+  // FIXED: Verify the real Supabase session before deciding
+  // whether the student is logged in.
   async function loadBirthdayRewards() {
     const container = $("birthdayReward");
 
     if (!container) return;
 
-    if (!db || !currentUser) {
+    if (!db) {
       showBirthdayUnavailable();
       return;
     }
@@ -2608,14 +2608,49 @@ document.addEventListener("DOMContentLoaded", () => {
     container.innerHTML = `
       <div class="reward-panel">
         <h3>🎂 Birthday Rewards</h3>
-        <p>Loading your birthday rewards...</p>
+        <p>Checking your account...</p>
       </div>
     `;
 
     try {
+      const {
+        data: sessionData,
+        error: sessionError
+      } = await db.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      const sessionUser = sessionData?.session?.user || null;
+
+      if (!sessionUser) {
+        currentUser = null;
+        showBirthdayUnavailable();
+        return;
+      }
+
+      currentUser = sessionUser;
+
+      const { data: profile, error: profileError } = await db
+        .from("profiles")
+        .select("id,display_name,created_at,birthday_month,birthday_day")
+        .eq("id", currentUser.id)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      currentProfile = await syncBirthdayFromMetadata(profile || null);
+
       const { data: prizes, error: prizeError } = await db
         .from("birthday_prizes")
-        .select("id,title,description,reward_type,reward_value,probability_weight,is_active")
+        .select(`
+          id,
+          title,
+          description,
+          reward_type,
+          reward_value,
+          probability_weight,
+          is_active
+        `)
         .eq("is_active", true)
         .order("probability_weight", { ascending: false });
 
@@ -2647,6 +2682,7 @@ document.addEventListener("DOMContentLoaded", () => {
       birthdayRewards = rewards || [];
 
       renderStudentRewards(birthdayRewards);
+
       await updateBirthdayEligibility();
 
     } catch (error) {
@@ -2656,6 +2692,9 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="reward-panel">
           <h3>🎂 Birthday Rewards</h3>
           <p>We couldn't load the birthday rewards.</p>
+          <p class="small-note">
+            ${escapeHtml(error.message || "Please refresh the page and try again.")}
+          </p>
           <button type="button" id="retryBirthdayRewards">
             Try again
           </button>
@@ -2824,8 +2863,6 @@ document.addEventListener("DOMContentLoaded", () => {
     setButtonLoading(button, true, "Spinning...");
 
     try {
-      // The database chooses the prize and enforces the annual limit.
-      // The browser does not randomly select or award prizes.
       const { data, error } = await db.rpc("spin_birthday_wheel");
 
       if (error) throw error;
@@ -2865,7 +2902,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const prizeMiddle = angleBeforePrize + prizeAngle / 2;
 
-      // The wheel animation points to the server-selected prize.
       const finalRotation =
         360 * 5 + (360 - prizeMiddle);
 
@@ -2913,8 +2949,6 @@ document.addEventListener("DOMContentLoaded", () => {
         message.classList.add("error-message");
       }
 
-      // Recheck the database in case the spin was saved
-      // but the browser did not receive the response.
       try {
         await loadBirthdayRewards();
       } catch (refreshError) {
