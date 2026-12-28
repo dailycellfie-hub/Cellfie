@@ -341,7 +341,8 @@
 
     /* BIRTHDAY MESSAGE COMPOSER */
 
-    .birthday-message-composer {
+    .birthday-message-composer,
+    .birthday-badge-manager {
       background: #faf8fc;
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -349,14 +350,19 @@
       margin-top: 24px;
     }
 
-    .birthday-message-composer h3 { margin-top: 0; }
+    .birthday-message-composer h3,
+    .birthday-badge-manager h3 {
+      margin-top: 0;
+    }
 
-    #birthdayMessageForm {
+    #birthdayMessageForm,
+    #birthdayBadgeForm {
       display: grid;
       gap: 10px;
     }
 
-    #birthdayMessageForm label {
+    #birthdayMessageForm label,
+    #birthdayBadgeForm label {
       display: block;
       color: var(--deep-purple);
       font-weight: 600;
@@ -364,7 +370,8 @@
     }
 
     #birthdayMessageStudent,
-    #birthdayMessageText {
+    #birthdayMessageText,
+    #birthdayBadgeStudent {
       width: 100%;
       padding: 11px;
       border: 1px solid var(--border);
@@ -379,9 +386,14 @@
       resize: vertical;
     }
 
-    #birthdayMessageStatus {
+    #birthdayMessageStatus,
+    #birthdayBadgeStatus {
       margin: 5px 0 0;
       font-weight: 600;
+    }
+
+    #adminBirthdayBadgeList {
+      margin-top: 20px;
     }
 
     /* WEEKLY CHALLENGES */
@@ -605,7 +617,7 @@
       Loading birthday rewards...
     </div>
 
-    <!-- NEW: PERSONALIZED BIRTHDAY MESSAGE COMPOSER -->
+    <!-- PERSONALIZED BIRTHDAY MESSAGE COMPOSER -->
     <div class="birthday-message-composer">
       <h3>Send a Personalized Birthday Message 💌</h3>
 
@@ -642,6 +654,62 @@
 
       </form>
     </div>
+
+    <!-- EXCLUSIVE BIRTHDAY BADGE MANAGER -->
+    <div class="birthday-badge-manager">
+      <h3>🎁 Exclusive Birthday Badge Manager</h3>
+
+      <p class="section-description">
+        Award the permanent Exclusive Birthday Badge to a student.
+        This badge is stored separately from coupon rewards and does not
+        require a coupon code or tutoring purchase.
+      </p>
+
+      <form id="birthdayBadgeForm">
+
+        <div>
+          <label for="birthdayBadgeStudent">Select student</label>
+          <select id="birthdayBadgeStudent" required>
+            <option value="">Loading students...</option>
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          id="awardBirthdayBadgeButton"
+        >
+          Award Exclusive Birthday Badge
+        </button>
+
+        <p
+          id="birthdayBadgeStatus"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+      </form>
+
+      <hr>
+
+      <h3>Students with the Exclusive Birthday Badge</h3>
+
+      <p class="section-description">
+        This list shows students who have already received the permanent badge.
+      </p>
+
+      <button
+        type="button"
+        class="secondary"
+        id="refreshBirthdayBadges"
+      >
+        Refresh Badge List
+      </button>
+
+      <div id="adminBirthdayBadgeList">
+        Loading awarded badges...
+      </div>
+    </div>
+
   </section>
 
   <!-- STUDENT QUESTIONS -->
