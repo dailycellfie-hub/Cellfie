@@ -44,6 +44,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const bookingAdminMessage = document.getElementById("bookingAdminMessage");
   const refreshBookingsButton = document.getElementById("refreshBookings");
 
+  // Birthday reward elements
+  const birthdayRewardsList = document.getElementById("adminBirthdayRewardsList");
+  const birthdayRewardsMessage = document.getElementById("birthdayRewardsMessage");
+  const refreshBirthdayRewardsButton = document.getElementById("refreshBirthdayRewards");
+
   // Challenge elements
   const challengesList = document.getElementById("adminChallengesList");
   const challengeMessage = document.getElementById("challengeAdminMessage");
@@ -120,6 +125,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
+  function formatDateTime(value) {
+    if (!value) return "Not recorded";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "Not recorded";
+
+    return date.toLocaleString([], {
+      dateStyle: "medium",
+      timeStyle: "short"
+    });
+  }
+
   function showMessage(message, isError = false) {
     messageElement.textContent = message;
     messageElement.style.color = isError ? "#b42318" : "#39734a";
@@ -138,6 +156,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   function showChallengeMessage(message, isError = false) {
     challengeMessage.textContent = message;
     challengeMessage.style.color = isError ? "#b42318" : "#39734a";
+  }
+
+  function showBirthdayRewardsMessage(message, isError = false) {
+    birthdayRewardsMessage.textContent = message;
+    birthdayRewardsMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
   function resetAvailabilityForm() {
@@ -185,6 +208,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       calendarGrid.textContent = "Login required.";
       bookingsList.textContent = "Login required.";
       challengesList.textContent = "Login required.";
+      birthdayRewardsList.textContent = "Login required.";
       return false;
     }
 
@@ -200,6 +224,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       calendarGrid.textContent = "Administrator permissions required.";
       bookingsList.textContent = "Administrator permissions required.";
       challengesList.textContent = "Administrator permissions required.";
+      birthdayRewardsList.textContent = "Administrator permissions required.";
       return false;
     }
 
@@ -668,7 +693,218 @@ document.addEventListener("DOMContentLoaded", async () => {
   refreshBookingsButton.addEventListener("click", loadBookings);
 
   // ==========================================
-  // 13. STUDENT QUESTIONS
+  // 13. BIRTHDAY REWARDS
+  // ==========================================
+
+  async function loadBirthdayRewards() {
+    birthdayRewardsList.textContent = "Loading birthday rewards...";
+    showBirthdayRewardsMessage("Retrieving reward records...");
+
+    try {
+      const rewardResult = await withTimeout(
+        db
+          .from("student_rewards")
+          .select("id, student_id, title, description, coupon_code, status, source, awarded_at, expires_at, reward_type, reward_value, delivery_status, delivered_at")
+          .order("awarded_at", { ascending: false }),
+        "The birthday rewards database query"
+      );
+
+      if (rewardResult.error) {
+        throw new Error("Rewards query: " + rewardResult.error.message);
+      }
+
+      const rewards = rewardResult.data || [];
+
+      if (rewards.length === 0) {
+        birthdayRewardsList.innerHTML =
+          '<div class="admin-empty">No birthday rewards have been awarded yet.</div>';
+
+        showBirthdayRewardsMessage("Connected successfully. No rewards have been awarded yet.");
+        return;
+      }
+
+      const studentIds = [...new Set(
+        rewards.map(reward => reward.student_id).filter(Boolean)
+      )];
+
+      let profiles = [];
+
+      if (studentIds.length > 0) {
+        const profileResult = await withTimeout(
+          db
+            .from("profiles")
+            .select("id, display_name")
+            .in("id", studentIds),
+          "The reward student profiles query"
+        );
+
+        if (profileResult.error) {
+          throw new Error("Student profiles query: " + profileResult.error.message);
+        }
+
+        profiles = profileResult.data || [];
+      }
+
+      birthdayRewardsList.innerHTML = rewards.map(reward => {
+        const profile = profiles.find(item => item.id === reward.student_id);
+        const studentName = profile?.display_name || "Student";
+
+        const deliveryStatus = String(
+          reward.delivery_status || "pending"
+        ).toLowerCase();
+
+        const redemptionStatus = String(
+          reward.status || "unused"
+        ).toLowerCase();
+
+        const deliveryClass = deliveryStatus === "delivered"
+          ? "reward-delivery-delivered"
+          : "reward-delivery-pending";
+
+        const redemptionClass = redemptionStatus === "redeemed"
+          ? "reward-redemption-redeemed"
+          : "reward-redemption-unused";
+
+        const couponHTML = reward.coupon_code
+          ? `<p><strong>Coupon code:</strong> <code>${escapeHTML(reward.coupon_code)}</code></p>`
+          : "";
+
+        const descriptionHTML = reward.description
+          ? `<p>${escapeHTML(reward.description)}</p>`
+          : "";
+
+        const valueHTML = reward.reward_value
+          ? `<p><strong>Reward value:</strong> ${escapeHTML(reward.reward_value)}</p>`
+          : "";
+
+        const expirationHTML = reward.expires_at
+          ? `<p><strong>Expires:</strong> ${escapeHTML(formatDateTime(reward.expires_at))}</p>`
+          : "";
+
+        const deliveredHTML = deliveryStatus === "delivered"
+          ? `<p><strong>Delivered on:</strong> ${escapeHTML(formatDateTime(reward.delivered_at))}</p>`
+          : "";
+
+        const deliveryButtonHTML = deliveryStatus !== "delivered"
+          ? `
+            <div class="birthday-reward-actions">
+              <button
+                type="button"
+                class="mark-reward-delivered"
+                data-id="${escapeHTML(reward.id)}"
+              >
+                Mark as Delivered
+              </button>
+            </div>
+          `
+          : "";
+
+        return `
+          <article class="birthday-reward-card">
+            <h3>${escapeHTML(reward.title || "Birthday Reward")}</h3>
+
+            <p><strong>Student:</strong> ${escapeHTML(studentName)}</p>
+
+            <div class="reward-details">
+              ${descriptionHTML}
+              ${couponHTML}
+              ${valueHTML}
+
+              <p>
+                <strong>Delivery:</strong>
+                <span class="status-pill ${deliveryClass}">
+                  ${escapeHTML(deliveryStatus)}
+                </span>
+              </p>
+
+              <p>
+                <strong>Coupon status:</strong>
+                <span class="status-pill ${redemptionClass}">
+                  ${escapeHTML(redemptionStatus)}
+                </span>
+              </p>
+
+              <p><strong>Awarded:</strong> ${escapeHTML(formatDateTime(reward.awarded_at))}</p>
+              ${expirationHTML}
+              ${deliveredHTML}
+            </div>
+
+            ${deliveryButtonHTML}
+          </article>
+        `;
+      }).join("");
+
+      showBirthdayRewardsMessage(`${rewards.length} reward(s) loaded successfully.`);
+
+    } catch (error) {
+      console.error("Birthday rewards loading error:", error);
+
+      birthdayRewardsList.textContent = "Could not load birthday rewards.";
+
+      showBirthdayRewardsMessage(
+        "Reward loading failed: " + error.message,
+        true
+      );
+    }
+  }
+
+  async function markRewardDelivered(rewardId, button) {
+    const confirmed = window.confirm(
+      "Mark this birthday reward as delivered? This will not redeem its coupon."
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "Updating...";
+
+    try {
+      const { data, error } = await db
+        .from("student_rewards")
+        .update({
+          delivery_status: "delivered",
+          delivered_at: new Date().toISOString()
+        })
+        .eq("id", rewardId)
+        .eq("delivery_status", "pending")
+        .select("id, delivery_status, delivered_at");
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "This reward may already be marked as delivered. Refresh the list."
+        );
+      }
+
+      showBirthdayRewardsMessage("Reward marked as delivered successfully.");
+      await loadBirthdayRewards();
+
+    } catch (error) {
+      console.error("Reward delivery update error:", error);
+
+      showBirthdayRewardsMessage(
+        "Could not update reward: " + error.message,
+        true
+      );
+
+      button.disabled = false;
+      button.textContent = "Mark as Delivered";
+    }
+  }
+
+  birthdayRewardsList.addEventListener("click", async event => {
+    const button = event.target.closest(".mark-reward-delivered");
+
+    if (!button) return;
+
+    await markRewardDelivered(button.dataset.id, button);
+  });
+
+  refreshBirthdayRewardsButton.addEventListener("click", loadBirthdayRewards);
+
+  // ==========================================
+  // 14. STUDENT QUESTIONS
   // ==========================================
 
   async function loadQuestions() {
@@ -812,7 +1048,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 14. WEEKLY BIOLOGY CHALLENGES
+  // 15. WEEKLY BIOLOGY CHALLENGES
   // ==========================================
 
   function buildChallengeQuestionEditor() {
@@ -1388,7 +1624,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   refreshChallengesButton.addEventListener("click", loadChallenges);
 
   // ==========================================
-  // 15. REFRESH AND LOGOUT
+  // 16. REFRESH AND LOGOUT
   // ==========================================
 
   refreshButton.addEventListener("click", loadQuestions);
@@ -1399,7 +1635,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 16. START DASHBOARD
+  // 17. START DASHBOARD
   // ==========================================
 
   try {
@@ -1412,6 +1648,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         loadQuestions(),
         loadAvailability(),
         loadBookings(),
+        loadBirthdayRewards(),
         loadChallenges()
       ]);
     }
@@ -1420,6 +1657,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     showMessage("Dashboard error: " + error.message, true);
     showAvailabilityMessage("Dashboard error: " + error.message, true);
     showBookingMessage("Dashboard error: " + error.message, true);
+    showBirthdayRewardsMessage("Dashboard error: " + error.message, true);
     showChallengeMessage("Dashboard error: " + error.message, true);
   }
 });
