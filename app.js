@@ -236,14 +236,22 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function validBirthday(month, day) {
-    return (
-      Number.isInteger(month) &&
-      Number.isInteger(day) &&
-      month >= 1 &&
-      month <= 12 &&
-      day >= 1 &&
-      day <= 31
-    );
+    if (
+      !Number.isInteger(month) ||
+      !Number.isInteger(day) ||
+      month < 1 ||
+      month > 12 ||
+      day < 1
+    ) {
+      return false;
+    }
+
+    const daysInMonth = [
+      31, 29, 31, 30, 31, 30,
+      31, 31, 30, 31, 30, 31
+    ];
+
+    return day <= daysInMonth[month - 1];
   }
 
   // ==================================================
@@ -2451,17 +2459,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Five equal visual slices.
+  // The actual prize odds remain controlled by Supabase.
   function renderBirthdayWheel(prizes) {
     const container = $("birthdayReward");
 
     if (!container) return;
 
-    const totalWeight = prizes.reduce(
-      (sum, prize) => sum + Number(prize.probability_weight || 0),
-      0
-    );
-
-    if (!prizes.length || totalWeight <= 0) {
+    if (!prizes.length) {
       container.innerHTML = `
         <div class="reward-panel">
           <h3>🎂 Birthday Rewards</h3>
@@ -2471,37 +2476,66 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    let currentAngle = 0;
+    const segmentAngle = 360 / prizes.length;
 
     const gradientParts = prizes.map((prize, index) => {
-      const segmentAngle =
-        Number(prize.probability_weight) / totalWeight * 360;
-
-      const start = currentAngle;
-      const end = currentAngle + segmentAngle;
-
-      currentAngle = end;
+      const start = index * segmentAngle;
+      const end = (index + 1) * segmentAngle;
 
       return `${birthdayColors[index % birthdayColors.length]} ${start}deg ${end}deg`;
     });
 
     const gradient = `conic-gradient(${gradientParts.join(", ")})`;
 
-    const legend = prizes.map(prize => {
-      const percentage = Math.round(
-        Number(prize.probability_weight) / totalWeight * 100
-      );
+    const shortLabels = {
+      "Exclusive Birthday Badge": "Birthday Badge",
+      "Bonus Biology Study Guide": "Study Guide",
+      "20% Off Regular Tutoring": "Regular Tutoring",
+      "Extra 10% Off Happy Hour": "Happy Hour",
+      "Personalized Birthday Message": "Birthday Message"
+    };
+
+    const wheelLabels = prizes.map((prize, index) => {
+      const angle =
+        -90 + (index * segmentAngle) + (segmentAngle / 2);
+
+      const radians = angle * Math.PI / 180;
+      const x = 50 + Math.cos(radians) * 32;
+      const y = 50 + Math.sin(radians) * 32;
 
       return `
-        <div>
-          <span>${getPrizeEmoji(prize.reward_type)}</span>
-          <div>
-            <strong>${escapeHtml(prize.title)}</strong>
-            <p class="small-note">${percentage}% chance</p>
-          </div>
+        <div style="
+          position:absolute;
+          left:${x}%;
+          top:${y}%;
+          transform:translate(-50%, -50%);
+          width:65px;
+          text-align:center;
+          color:#57416f;
+          font-size:.62rem;
+          font-weight:800;
+          line-height:1.15;
+          pointer-events:none;
+          z-index:1;
+        ">
+          <span style="display:block;font-size:1.2rem;">
+            ${getPrizeEmoji(prize.reward_type)}
+          </span>
+          <span>
+            ${escapeHtml(shortLabels[prize.title] || prize.title)}
+          </span>
         </div>
       `;
     }).join("");
+
+    const legend = prizes.map(prize => `
+      <div>
+        <span>${getPrizeEmoji(prize.reward_type)}</span>
+        <div>
+          <strong>${escapeHtml(prize.title)}</strong>
+        </div>
+      </div>
+    `).join("");
 
     container.innerHTML = `
       <div class="reward-panel">
@@ -2518,21 +2552,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
         <div class="wheel-wrap">
           <div class="wheel-pointer">▼</div>
+
           <div
             id="birthdayWheelGraphic"
             class="birthday-wheel"
-            style="background:${gradient};"
-            aria-label="Birthday rewards wheel"
+            style="
+              background:${gradient};
+              position:relative;
+              overflow:hidden;
+            "
+            aria-label="Birthday rewards wheel with five equal-sized prize sections"
           >
+            ${wheelLabels}
+
             <span style="
-              width:76px;
-              height:76px;
+              position:absolute;
+              left:50%;
+              top:50%;
+              transform:translate(-50%, -50%);
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              width:65px;
+              height:65px;
               border-radius:50%;
               background:white;
               color:#57416f;
-              font-size:1rem;
+              font-size:.85rem;
               font-weight:900;
               box-shadow:0 2px 10px rgba(83,58,105,.15);
+              z-index:2;
             ">CELLFIE</span>
           </div>
         </div>
@@ -2550,10 +2599,7 @@ document.addEventListener("DOMContentLoaded", () => {
           Checking eligibility...
         </button>
 
-        <div
-          id="birthdaySpinResult"
-          aria-live="polite"
-        ></div>
+        <div id="birthdaySpinResult" aria-live="polite"></div>
       </div>
     `;
   }
@@ -2593,8 +2639,6 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
-  // FIXED: Verify the real Supabase session before deciding
-  // whether the student is logged in.
   async function loadBirthdayRewards() {
     const container = $("birthdayReward");
 
@@ -2708,6 +2752,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // Existing accounts can save their birthday here.
   async function updateBirthdayEligibility() {
     const message = $("birthdayEligibilityMessage");
     const button = $("birthdaySpinButton");
@@ -2716,11 +2761,139 @@ document.addEventListener("DOMContentLoaded", () => {
 
     button.disabled = true;
 
-    if (!currentProfile?.birthday_month || !currentProfile?.birthday_day) {
-      message.textContent =
-        "Your birthday is not saved to your account. Contact the Cellfie admin to add your birthday before your birthday arrives.";
+    if (
+      !currentProfile?.birthday_month ||
+      !currentProfile?.birthday_day
+    ) {
+      message.innerHTML = `
+        <p><strong>Your birthday hasn't been saved yet.</strong></p>
+        <p>Enter your birthday below to activate your birthday rewards.</p>
+
+        <form id="saveBirthdayForm">
+          <label for="birthdayProfileDate">
+            Your birthday
+          </label>
+
+          <input
+            type="date"
+            id="birthdayProfileDate"
+            required
+            style="
+              display:block;
+              width:100%;
+              max-width:260px;
+              margin:10px 0;
+              padding:10px;
+              border:1px solid #d8c6ec;
+              border-radius:8px;
+            "
+          >
+
+          <button type="submit" id="saveBirthdayButton">
+            Save Birthday
+          </button>
+
+          <p id="saveBirthdayMessage" aria-live="polite"></p>
+        </form>
+      `;
 
       button.textContent = "Birthday not saved";
+
+      $("saveBirthdayForm")?.addEventListener(
+        "submit",
+        async event => {
+          event.preventDefault();
+
+          const dateValue =
+            $("birthdayProfileDate")?.value || "";
+
+          const parts = dateValue.split("-").map(Number);
+
+          const month = parts[1];
+          const day = parts[2];
+
+          if (
+            parts.length !== 3 ||
+            !validBirthday(month, day)
+          ) {
+            setMessage(
+              "saveBirthdayMessage",
+              "Enter a valid birthday.",
+              true
+            );
+            return;
+          }
+
+          const saveButton = $("saveBirthdayButton");
+
+          setButtonLoading(
+            saveButton,
+            true,
+            "Saving birthday..."
+          );
+
+          try {
+            const birthdayData = {
+              birthday_month: month,
+              birthday_day: day
+            };
+
+            let saveResult;
+
+            if (currentProfile) {
+              saveResult = await db
+                .from("profiles")
+                .update(birthdayData)
+                .eq("id", currentUser.id)
+                .select("id,display_name,created_at,birthday_month,birthday_day")
+                .maybeSingle();
+            } else {
+              saveResult = await db
+                .from("profiles")
+                .upsert({
+                  id: currentUser.id,
+                  display_name:
+                    currentUser.user_metadata?.display_name || "student",
+                  ...birthdayData
+                }, {
+                  onConflict: "id"
+                })
+                .select("id,display_name,created_at,birthday_month,birthday_day")
+                .maybeSingle();
+            }
+
+            if (saveResult.error) throw saveResult.error;
+
+            if (!saveResult.data) {
+              throw new Error(
+                "The birthday could not be confirmed as saved. Please try again."
+              );
+            }
+
+            currentProfile = saveResult.data;
+
+            await updateBirthdayEligibility();
+
+          } catch (error) {
+            console.error("Birthday saving error:", error);
+
+            setMessage(
+              "saveBirthdayMessage",
+              error.message || "Could not save your birthday.",
+              true
+            );
+
+          } finally {
+            if ($("saveBirthdayButton")) {
+              setButtonLoading(
+                $("saveBirthdayButton"),
+                false
+              );
+            }
+          }
+        }
+      );
+
       return;
     }
 
@@ -2729,7 +2902,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!validBirthday(month, day)) {
       message.textContent =
-        "Your saved birthday information needs to be corrected. Contact the Cellfie admin.";
+        "Your saved birthday information needs to be corrected.";
 
       button.textContent = "Birthday information needed";
       return;
@@ -2883,24 +3056,22 @@ document.addEventListener("DOMContentLoaded", () => {
         );
       }
 
-      const totalWeight = birthdayPrizes.reduce(
-        (sum, item) => sum + Number(item.probability_weight || 0),
-        0
+      // The visual wheel has equal slices.
+      // The database still selects the actual prize using its saved odds.
+      const prizeIndex = birthdayPrizes.findIndex(
+        item => item.id === prize.id
       );
 
-      let angleBeforePrize = 0;
-
-      for (const item of birthdayPrizes) {
-        if (item.id === prize.id) break;
-
-        angleBeforePrize +=
-          Number(item.probability_weight) / totalWeight * 360;
+      if (prizeIndex === -1) {
+        throw new Error(
+          "The awarded prize could not be located on the wheel."
+        );
       }
 
-      const prizeAngle =
-        Number(prize.probability_weight) / totalWeight * 360;
+      const segmentAngle = 360 / birthdayPrizes.length;
 
-      const prizeMiddle = angleBeforePrize + prizeAngle / 2;
+      const prizeMiddle =
+        (prizeIndex * segmentAngle) + (segmentAngle / 2);
 
       const finalRotation =
         360 * 5 + (360 - prizeMiddle);
