@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", async () => {
   "use strict";
 
@@ -139,26 +140,42 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function showMessage(message, isError = false) {
+    if (!messageElement) return;
+
     messageElement.textContent = message;
     messageElement.style.color = isError ? "#b42318" : "#39734a";
   }
 
   function showAvailabilityMessage(message, isError = false) {
+    if (!availabilityMessage) return;
+
     availabilityMessage.textContent = message;
     availabilityMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
   function showBookingMessage(message, isError = false) {
+    if (!bookingAdminMessage) return;
+
     bookingAdminMessage.textContent = message;
     bookingAdminMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
   function showChallengeMessage(message, isError = false) {
+    if (!challengeMessage) return;
+
     challengeMessage.textContent = message;
     challengeMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
+  // FIX: Do not let a missing message element stop reward loading.
   function showBirthdayRewardsMessage(message, isError = false) {
+    if (!birthdayRewardsMessage) {
+      console.warn(
+        "Birthday rewards message element was not found. Expected HTML ID: birthdayRewardsMessage"
+      );
+      return;
+    }
+
     birthdayRewardsMessage.textContent = message;
     birthdayRewardsMessage.style.color = isError ? "#b42318" : "#39734a";
   }
@@ -204,27 +221,35 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (sessionError || !sessionData.session) {
       showMessage("You are not logged in. Return to the main website and log in.", true);
-      questionsElement.textContent = "Login required.";
-      calendarGrid.textContent = "Login required.";
-      bookingsList.textContent = "Login required.";
-      challengesList.textContent = "Login required.";
-      birthdayRewardsList.textContent = "Login required.";
+
+      if (questionsElement) questionsElement.textContent = "Login required.";
+      if (calendarGrid) calendarGrid.textContent = "Login required.";
+      if (bookingsList) bookingsList.textContent = "Login required.";
+      if (challengesList) challengesList.textContent = "Login required.";
+      if (birthdayRewardsList) birthdayRewardsList.textContent = "Login required.";
+
       return false;
     }
 
     currentUser = sessionData.session.user;
-    emailElement.textContent = `Signed in as ${currentUser.email}`;
+
+    if (emailElement) {
+      emailElement.textContent = `Signed in as ${currentUser.email}`;
+    }
 
     const { data, error } = await db.rpc("is_cellfie_admin");
 
     if (error || data !== true) {
       console.error("Admin verification failed:", error, data);
+
       showMessage("Your account could not be verified as an administrator.", true);
-      questionsElement.textContent = "Administrator permissions required.";
-      calendarGrid.textContent = "Administrator permissions required.";
-      bookingsList.textContent = "Administrator permissions required.";
-      challengesList.textContent = "Administrator permissions required.";
-      birthdayRewardsList.textContent = "Administrator permissions required.";
+
+      if (questionsElement) questionsElement.textContent = "Administrator permissions required.";
+      if (calendarGrid) calendarGrid.textContent = "Administrator permissions required.";
+      if (bookingsList) bookingsList.textContent = "Administrator permissions required.";
+      if (challengesList) challengesList.textContent = "Administrator permissions required.";
+      if (birthdayRewardsList) birthdayRewardsList.textContent = "Administrator permissions required.";
+
       return false;
     }
 
@@ -697,6 +722,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ==========================================
 
   async function loadBirthdayRewards() {
+    if (!birthdayRewardsList) {
+      console.error(
+        "Birthday rewards list element was not found. Expected HTML ID: adminBirthdayRewardsList"
+      );
+      showBirthdayRewardsMessage(
+        "The Birthday Rewards section is missing its list element in admin.html.",
+        true
+      );
+      return;
+    }
+
     birthdayRewardsList.textContent = "Loading birthday rewards...";
     showBirthdayRewardsMessage("Retrieving reward records...");
 
@@ -719,7 +755,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         birthdayRewardsList.innerHTML =
           '<div class="admin-empty">No birthday rewards have been awarded yet.</div>';
 
-        showBirthdayRewardsMessage("Connected successfully. No rewards have been awarded yet.");
+        showBirthdayRewardsMessage(
+          "Connected successfully. No rewards have been awarded yet."
+        );
         return;
       }
 
@@ -893,15 +931,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  birthdayRewardsList.addEventListener("click", async event => {
-    const button = event.target.closest(".mark-reward-delivered");
+  if (birthdayRewardsList) {
+    birthdayRewardsList.addEventListener("click", async event => {
+      const button = event.target.closest(".mark-reward-delivered");
 
-    if (!button) return;
+      if (!button) return;
 
-    await markRewardDelivered(button.dataset.id, button);
-  });
+      await markRewardDelivered(button.dataset.id, button);
+    });
+  }
 
-  refreshBirthdayRewardsButton.addEventListener("click", loadBirthdayRewards);
+  if (refreshBirthdayRewardsButton) {
+    refreshBirthdayRewardsButton.addEventListener("click", loadBirthdayRewards);
+  }
 
   // ==========================================
   // 14. STUDENT QUESTIONS
