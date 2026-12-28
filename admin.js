@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", async () => {
   "use strict";
 
@@ -49,6 +48,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const birthdayRewardsList = document.getElementById("adminBirthdayRewardsList");
   const birthdayRewardsMessage = document.getElementById("birthdayRewardsMessage");
   const refreshBirthdayRewardsButton = document.getElementById("refreshBirthdayRewards");
+
+  // Birthday message composer
+  const birthdayMessageForm = document.getElementById("birthdayMessageForm");
+  const birthdayMessageStudent = document.getElementById("birthdayMessageStudent");
+  const birthdayMessageText = document.getElementById("birthdayMessageText");
+  const saveBirthdayMessageButton = document.getElementById("saveBirthdayMessageButton");
 
   // Challenge elements
   const challengesList = document.getElementById("adminChallengesList");
@@ -167,12 +172,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     challengeMessage.style.color = isError ? "#b42318" : "#39734a";
   }
 
-  // FIX: Do not let a missing message element stop reward loading.
   function showBirthdayRewardsMessage(message, isError = false) {
     if (!birthdayRewardsMessage) {
-      console.warn(
-        "Birthday rewards message element was not found. Expected HTML ID: birthdayRewardsMessage"
-      );
+      console.warn("Birthday rewards message element was not found.");
       return;
     }
 
@@ -718,14 +720,134 @@ document.addEventListener("DOMContentLoaded", async () => {
   refreshBookingsButton.addEventListener("click", loadBookings);
 
   // ==========================================
-  // 13. BIRTHDAY REWARDS
+  // 13. BIRTHDAY MESSAGE STUDENT LIST
+  // ==========================================
+
+  async function loadMessageStudents() {
+    if (!birthdayMessageStudent) return;
+
+    birthdayMessageStudent.innerHTML =
+      '<option value="">Loading students...</option>';
+
+    try {
+      const { data, error } = await withTimeout(
+        db
+          .from("profiles")
+          .select("id, display_name"),
+        "The student list query"
+      );
+
+      if (error) throw error;
+
+      const students = data || [];
+
+      if (students.length === 0) {
+        birthdayMessageStudent.innerHTML =
+          '<option value="">No student accounts found</option>';
+        return;
+      }
+
+      students.sort((a, b) =>
+        (a.display_name || "Student").localeCompare(b.display_name || "Student")
+      );
+
+      birthdayMessageStudent.innerHTML =
+        '<option value="">Choose a student</option>' +
+        students.map(student => `
+          <option value="${escapeHTML(student.id)}">
+            ${escapeHTML(student.display_name || "Student")}
+          </option>
+        `).join("");
+
+    } catch (error) {
+      console.error("Student list loading error:", error);
+
+      birthdayMessageStudent.innerHTML =
+        '<option value="">Could not load students</option>';
+
+      showBirthdayRewardsMessage(
+        "Could not load students: " + error.message,
+        true
+      );
+    }
+  }
+
+  // ==========================================
+  // 14. SEND / SAVE BIRTHDAY MESSAGE
+  // ==========================================
+
+  if (birthdayMessageForm) {
+    birthdayMessageForm.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const studentId = birthdayMessageStudent.value;
+      const message = birthdayMessageText.value.trim();
+
+      if (!studentId || !message) {
+        showBirthdayRewardsMessage(
+          "Choose a student and write a message.",
+          true
+        );
+        return;
+      }
+
+      if (message.length > 2000) {
+        showBirthdayRewardsMessage(
+          "The message must be 2,000 characters or fewer.",
+          true
+        );
+        return;
+      }
+
+      saveBirthdayMessageButton.disabled = true;
+      saveBirthdayMessageButton.textContent = "Saving...";
+
+      try {
+        const { error } = await db
+          .from("student_rewards")
+          .insert({
+            student_id: studentId,
+            title: "Personalized Birthday Message",
+            description: message,
+            reward_type: "birthday_message",
+            source: "admin_message",
+            status: "unused",
+            delivery_status: "pending"
+          });
+
+        if (error) throw error;
+
+        birthdayMessageText.value = "";
+        birthdayMessageStudent.value = "";
+
+        showBirthdayRewardsMessage(
+          "Message saved! Find it in the rewards list below and click Mark as Delivered when ready."
+        );
+
+        await loadBirthdayRewards();
+
+      } catch (error) {
+        console.error("Birthday message error:", error);
+
+        showBirthdayRewardsMessage(
+          "Could not save message: " + error.message,
+          true
+        );
+
+      } finally {
+        saveBirthdayMessageButton.disabled = false;
+        saveBirthdayMessageButton.textContent = "Save Message";
+      }
+    });
+  }
+
+  // ==========================================
+  // 15. BIRTHDAY REWARDS
   // ==========================================
 
   async function loadBirthdayRewards() {
     if (!birthdayRewardsList) {
-      console.error(
-        "Birthday rewards list element was not found. Expected HTML ID: adminBirthdayRewardsList"
-      );
+      console.error("Birthday rewards list element was not found.");
       showBirthdayRewardsMessage(
         "The Birthday Rewards section is missing its list element in admin.html.",
         true
@@ -946,7 +1068,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 14. STUDENT QUESTIONS
+  // 16. STUDENT QUESTIONS
   // ==========================================
 
   async function loadQuestions() {
@@ -1090,7 +1212,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 15. WEEKLY BIOLOGY CHALLENGES
+  // 17. WEEKLY BIOLOGY CHALLENGES
   // ==========================================
 
   function buildChallengeQuestionEditor() {
@@ -1267,7 +1389,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // LOAD CHALLENGES
+  // 18. LOAD CHALLENGES
   // ==========================================
 
   async function loadChallenges() {
@@ -1362,7 +1484,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // EDIT CHALLENGE
+  // 19. EDIT CHALLENGE
   // ==========================================
 
   async function editChallenge(id) {
@@ -1432,7 +1554,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // SAVE CHALLENGE
+  // 20. SAVE CHALLENGE
   // ==========================================
 
   async function saveChallenge(action) {
@@ -1597,7 +1719,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // ARCHIVE CHALLENGE
+  // 21. ARCHIVE CHALLENGE
   // ==========================================
 
   async function archiveChallenge(id, button) {
@@ -1628,7 +1750,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // CHALLENGE BUTTONS AND FORMS
+  // 22. CHALLENGE BUTTONS AND FORMS
   // ==========================================
 
   challengesList.addEventListener("click", async event => {
@@ -1666,7 +1788,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   refreshChallengesButton.addEventListener("click", loadChallenges);
 
   // ==========================================
-  // 16. REFRESH AND LOGOUT
+  // 23. REFRESH AND LOGOUT
   // ==========================================
 
   refreshButton.addEventListener("click", loadQuestions);
@@ -1677,7 +1799,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 17. START DASHBOARD
+  // 24. START DASHBOARD
   // ==========================================
 
   try {
@@ -1691,6 +1813,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         loadAvailability(),
         loadBookings(),
         loadBirthdayRewards(),
+        loadMessageStudents(),
         loadChallenges()
       ]);
     }
