@@ -1,3 +1,4 @@
+
 document.addEventListener("DOMContentLoaded", async () => {
   "use strict";
 
@@ -9,6 +10,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   const SUPABASE_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // Exclusive Birthday Badge definition
+  const EXCLUSIVE_BIRTHDAY_BADGE_ID =
+    "887793bc-7e5e-4843-b6bf-eabd59a51c13";
 
   // ==========================================
   // 2. ELEMENTS
@@ -55,6 +60,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const birthdayMessageText = document.getElementById("birthdayMessageText");
   const saveBirthdayMessageButton = document.getElementById("saveBirthdayMessageButton");
 
+  // Exclusive Birthday Badge
+  const birthdayBadgeForm = document.getElementById("birthdayBadgeForm");
+  const birthdayBadgeStudent = document.getElementById("birthdayBadgeStudent");
+  const awardBirthdayBadgeButton = document.getElementById("awardBirthdayBadgeButton");
+  const birthdayBadgeStatus = document.getElementById("birthdayBadgeStatus");
+
   // Challenge elements
   const challengesList = document.getElementById("adminChallengesList");
   const challengeMessage = document.getElementById("challengeAdminMessage");
@@ -79,6 +90,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let currentUser = null;
   let availability = [];
+  let cachedStudents = [];
 
   const today = new Date();
 
@@ -173,13 +185,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function showBirthdayRewardsMessage(message, isError = false) {
-    if (!birthdayRewardsMessage) {
-      console.warn("Birthday rewards message element was not found.");
-      return;
-    }
+    if (!birthdayRewardsMessage) return;
 
     birthdayRewardsMessage.textContent = message;
     birthdayRewardsMessage.style.color = isError ? "#b42318" : "#39734a";
+  }
+
+  function showBirthdayBadgeMessage(message, isError = false) {
+    if (!birthdayBadgeStatus) return;
+
+    birthdayBadgeStatus.textContent = message;
+    birthdayBadgeStatus.style.color = isError ? "#b42318" : "#39734a";
   }
 
   function resetAvailabilityForm() {
@@ -720,14 +736,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   refreshBookingsButton.addEventListener("click", loadBookings);
 
   // ==========================================
-  // 13. BIRTHDAY MESSAGE STUDENT LIST
+  // 13. STUDENT LIST FOR BIRTHDAY FEATURES
   // ==========================================
 
   async function loadMessageStudents() {
-    if (!birthdayMessageStudent) return;
+    if (birthdayMessageStudent) {
+      birthdayMessageStudent.innerHTML =
+        '<option value="">Loading students...</option>';
+    }
 
-    birthdayMessageStudent.innerHTML =
-      '<option value="">Loading students...</option>';
+    if (birthdayBadgeStudent) {
+      birthdayBadgeStudent.innerHTML =
+        '<option value="">Loading students...</option>';
+    }
 
     try {
       const { data, error } = await withTimeout(
@@ -739,31 +760,50 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (error) throw error;
 
-      const students = data || [];
+      cachedStudents = data || [];
 
-      if (students.length === 0) {
-        birthdayMessageStudent.innerHTML =
-          '<option value="">No student accounts found</option>';
-        return;
-      }
-
-      students.sort((a, b) =>
+      cachedStudents.sort((a, b) =>
         (a.display_name || "Student").localeCompare(b.display_name || "Student")
       );
 
-      birthdayMessageStudent.innerHTML =
+      if (cachedStudents.length === 0) {
+        const emptyOption = '<option value="">No student accounts found</option>';
+
+        if (birthdayMessageStudent) birthdayMessageStudent.innerHTML = emptyOption;
+        if (birthdayBadgeStudent) birthdayBadgeStudent.innerHTML = emptyOption;
+
+        return;
+      }
+
+      const options =
         '<option value="">Choose a student</option>' +
-        students.map(student => `
+        cachedStudents.map(student => `
           <option value="${escapeHTML(student.id)}">
             ${escapeHTML(student.display_name || "Student")}
           </option>
         `).join("");
 
+      if (birthdayMessageStudent) {
+        birthdayMessageStudent.innerHTML = options;
+      }
+
+      if (birthdayBadgeStudent) {
+        birthdayBadgeStudent.innerHTML = options;
+      }
+
     } catch (error) {
       console.error("Student list loading error:", error);
 
-      birthdayMessageStudent.innerHTML =
+      const errorOption =
         '<option value="">Could not load students</option>';
+
+      if (birthdayMessageStudent) {
+        birthdayMessageStudent.innerHTML = errorOption;
+      }
+
+      if (birthdayBadgeStudent) {
+        birthdayBadgeStudent.innerHTML = errorOption;
+      }
 
       showBirthdayRewardsMessage(
         "Could not load students: " + error.message,
@@ -836,24 +876,215 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       } finally {
         saveBirthdayMessageButton.disabled = false;
-        saveBirthdayMessageButton.textContent = "Save Message";
+        saveBirthdayMessageButton.textContent = "Save Birthday Message";
       }
     });
   }
 
   // ==========================================
-  // 15. BIRTHDAY REWARDS
+  // 15. EXCLUSIVE BIRTHDAY BADGE
   // ==========================================
 
-  async function loadBirthdayRewards() {
-    if (!birthdayRewardsList) {
-      console.error("Birthday rewards list element was not found.");
-      showBirthdayRewardsMessage(
-        "The Birthday Rewards section is missing its list element in admin.html.",
+  // Create the admin badge list if it is not already in admin.html.
+  function ensureBirthdayBadgeList() {
+    let list = document.getElementById("adminBirthdayBadgeList");
+
+    if (!list && birthdayBadgeForm) {
+      list = document.createElement("div");
+      list.id = "adminBirthdayBadgeList";
+      list.style.marginTop = "20px";
+
+      const heading = document.createElement("h3");
+      heading.textContent = "Students with the Exclusive Birthday Badge";
+
+      const refresh = document.createElement("button");
+      refresh.type = "button";
+      refresh.className = "secondary";
+      refresh.id = "refreshBirthdayBadges";
+      refresh.textContent = "Refresh Badge List";
+
+      birthdayBadgeForm.insertAdjacentElement("afterend", heading);
+      heading.insertAdjacentElement("afterend", refresh);
+      refresh.insertAdjacentElement("afterend", list);
+
+      refresh.addEventListener("click", loadBirthdayBadges);
+    }
+
+    return list;
+  }
+
+  async function loadBirthdayBadges() {
+    const list = ensureBirthdayBadgeList();
+
+    if (!list) return;
+
+    list.textContent = "Loading awarded badges...";
+
+    try {
+      const badgeResult = await withTimeout(
+        db
+          .from("student_badges")
+          .select("id, student_id, badge_id, awarded_at")
+          .eq("badge_id", EXCLUSIVE_BIRTHDAY_BADGE_ID)
+          .order("awarded_at", { ascending: false }),
+        "The student badges query"
+      );
+
+      if (badgeResult.error) throw badgeResult.error;
+
+      const awards = badgeResult.data || [];
+
+      if (awards.length === 0) {
+        list.innerHTML =
+          '<div class="admin-empty">No students have earned this badge yet.</div>';
+        return;
+      }
+
+      const studentIds = [...new Set(
+        awards.map(award => award.student_id).filter(Boolean)
+      )];
+
+      const profileResult = await withTimeout(
+        db
+          .from("profiles")
+          .select("id, display_name")
+          .in("id", studentIds),
+        "The badge student profiles query"
+      );
+
+      if (profileResult.error) throw profileResult.error;
+
+      const profiles = profileResult.data || [];
+
+      list.innerHTML = awards.map(award => {
+        const student = profiles.find(
+          profile => profile.id === award.student_id
+        );
+
+        return `
+          <article class="birthday-reward-card">
+            <h3>🎁 Exclusive Birthday Badge</h3>
+            <p><strong>Student:</strong> ${escapeHTML(student?.display_name || "Student")}</p>
+            <p><strong>Awarded:</strong> ${escapeHTML(formatDateTime(award.awarded_at))}</p>
+            <span class="status-pill reward-delivery-delivered">Permanently awarded</span>
+          </article>
+        `;
+      }).join("");
+
+    } catch (error) {
+      console.error("Birthday badge loading error:", error);
+
+      list.innerHTML =
+        `<div class="admin-empty">Could not load badges: ${escapeHTML(error.message)}</div>`;
+    }
+  }
+
+  async function awardBirthdayBadge(studentId) {
+    const student = cachedStudents.find(item => item.id === studentId);
+    const studentName = student?.display_name || "this student";
+
+    showBirthdayBadgeMessage("Checking the student's badge collection...");
+
+    // Check for an existing award first.
+    const existingResult = await db
+      .from("student_badges")
+      .select("id")
+      .eq("student_id", studentId)
+      .eq("badge_id", EXCLUSIVE_BIRTHDAY_BADGE_ID)
+      .maybeSingle();
+
+    if (existingResult.error) {
+      throw existingResult.error;
+    }
+
+    if (existingResult.data) {
+      showBirthdayBadgeMessage(
+        `${studentName} already has the Exclusive Birthday Badge. No duplicate was created.`,
         true
       );
       return;
     }
+
+    // The database also has a unique constraint on student_id + badge_id.
+    const { error } = await db
+      .from("student_badges")
+      .insert({
+        student_id: studentId,
+        badge_id: EXCLUSIVE_BIRTHDAY_BADGE_ID
+      });
+
+    if (error) {
+      if (error.code === "23505") {
+        showBirthdayBadgeMessage(
+          `${studentName} already has this badge. No duplicate was created.`,
+          true
+        );
+        return;
+      }
+
+      throw error;
+    }
+
+    showBirthdayBadgeMessage(
+      `Success! The Exclusive Birthday Badge was awarded to ${studentName}.`
+    );
+
+    if (birthdayBadgeStudent) {
+      birthdayBadgeStudent.value = "";
+    }
+
+    await loadBirthdayBadges();
+  }
+
+  if (birthdayBadgeForm) {
+    birthdayBadgeForm.addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const studentId = birthdayBadgeStudent?.value;
+
+      if (!studentId) {
+        showBirthdayBadgeMessage("Please select a student.", true);
+        return;
+      }
+
+      const student = cachedStudents.find(item => item.id === studentId);
+      const studentName = student?.display_name || "this student";
+
+      if (!window.confirm(
+        `Award the permanent Exclusive Birthday Badge to ${studentName}?`
+      )) {
+        return;
+      }
+
+      if (awardBirthdayBadgeButton) {
+        awardBirthdayBadgeButton.disabled = true;
+        awardBirthdayBadgeButton.textContent = "Awarding...";
+      }
+
+      try {
+        await awardBirthdayBadge(studentId);
+      } catch (error) {
+        console.error("Birthday badge award error:", error);
+
+        showBirthdayBadgeMessage(
+          "Could not award badge: " + error.message,
+          true
+        );
+      } finally {
+        if (awardBirthdayBadgeButton) {
+          awardBirthdayBadgeButton.disabled = false;
+          awardBirthdayBadgeButton.textContent = "Award Exclusive Birthday Badge";
+        }
+      }
+    });
+  }
+
+  // ==========================================
+  // 16. BIRTHDAY REWARDS
+  // ==========================================
+
+  async function loadBirthdayRewards() {
+    if (!birthdayRewardsList) return;
 
     birthdayRewardsList.textContent = "Loading birthday rewards...";
     showBirthdayRewardsMessage("Retrieving reward records...");
@@ -1068,7 +1299,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 16. STUDENT QUESTIONS
+  // 17. STUDENT QUESTIONS
   // ==========================================
 
   async function loadQuestions() {
@@ -1212,7 +1443,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 17. WEEKLY BIOLOGY CHALLENGES
+  // 18. WEEKLY BIOLOGY CHALLENGES
   // ==========================================
 
   function buildChallengeQuestionEditor() {
@@ -1389,7 +1620,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 18. LOAD CHALLENGES
+  // 19. LOAD CHALLENGES
   // ==========================================
 
   async function loadChallenges() {
@@ -1484,7 +1715,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 19. EDIT CHALLENGE
+  // 20. EDIT CHALLENGE
   // ==========================================
 
   async function editChallenge(id) {
@@ -1554,7 +1785,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 20. SAVE CHALLENGE
+  // 21. SAVE CHALLENGE
   // ==========================================
 
   async function saveChallenge(action) {
@@ -1719,7 +1950,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 21. ARCHIVE CHALLENGE
+  // 22. ARCHIVE CHALLENGE
   // ==========================================
 
   async function archiveChallenge(id, button) {
@@ -1750,7 +1981,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ==========================================
-  // 22. CHALLENGE BUTTONS AND FORMS
+  // 23. CHALLENGE BUTTONS AND FORMS
   // ==========================================
 
   challengesList.addEventListener("click", async event => {
@@ -1788,7 +2019,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   refreshChallengesButton.addEventListener("click", loadChallenges);
 
   // ==========================================
-  // 23. REFRESH AND LOGOUT
+  // 24. REFRESH AND LOGOUT
   // ==========================================
 
   refreshButton.addEventListener("click", loadQuestions);
@@ -1799,7 +2030,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ==========================================
-  // 24. START DASHBOARD
+  // 25. START DASHBOARD
   // ==========================================
 
   try {
@@ -1814,6 +2045,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         loadBookings(),
         loadBirthdayRewards(),
         loadMessageStudents(),
+        loadBirthdayBadges(),
         loadChallenges()
       ]);
     }
@@ -1823,6 +2055,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     showAvailabilityMessage("Dashboard error: " + error.message, true);
     showBookingMessage("Dashboard error: " + error.message, true);
     showBirthdayRewardsMessage("Dashboard error: " + error.message, true);
+    showBirthdayBadgeMessage("Dashboard error: " + error.message, true);
     showChallengeMessage("Dashboard error: " + error.message, true);
   }
 });
