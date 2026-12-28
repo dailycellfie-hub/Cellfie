@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Cellfie administrator dashboard for tutoring, student questions, bookings, and weekly biology challenges.">
+  <meta name="description" content="Cellfie administrator dashboard for tutoring, student questions, bookings, weekly biology challenges, and birthday rewards.">
   <meta name="theme-color" content="#8065a8">
   <title>Cellfie Admin Dashboard</title>
 
@@ -23,9 +23,7 @@
       --gray: #eeeef1;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -40,13 +38,8 @@
       padding: 15px;
     }
 
-    h1, h2, h3 {
-      color: var(--deep-purple);
-    }
-
-    p {
-      line-height: 1.6;
-    }
+    h1, h2, h3 { color: var(--deep-purple); }
+    p { line-height: 1.6; }
 
     button, .button {
       display: inline-block;
@@ -61,14 +54,8 @@
       cursor: pointer;
     }
 
-    button:hover, .button:hover {
-      opacity: .88;
-    }
-
-    button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
+    button:hover, .button:hover { opacity: .88; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
 
     .secondary {
       background: var(--pink);
@@ -89,9 +76,7 @@
       margin-bottom: 20px;
     }
 
-    #adminEmail {
-      color: var(--muted);
-    }
+    #adminEmail { color: var(--muted); }
 
     hr {
       border: 0;
@@ -124,9 +109,7 @@
       margin-bottom: 18px;
     }
 
-    .calendar-heading h2 {
-      margin: 0;
-    }
+    .calendar-heading h2 { margin: 0; }
 
     .calendar-grid {
       display: grid;
@@ -157,9 +140,7 @@
       min-width: 0;
     }
 
-    .calendar-day:hover {
-      background: #f7f2fb;
-    }
+    .calendar-day:hover { background: #f7f2fb; }
 
     .calendar-day.selected {
       border: 2px solid var(--purple);
@@ -176,13 +157,8 @@
       place-items: center;
     }
 
-    .calendar-day.other-month {
-      opacity: .35;
-    }
-
-    .day-number {
-      font-weight: 700;
-    }
+    .calendar-day.other-month { opacity: .35; }
+    .day-number { font-weight: 700; }
 
     .day-indicators {
       display: flex;
@@ -197,21 +173,10 @@
       display: inline-block;
     }
 
-    .dot-available {
-      background: #3c9b60;
-    }
-
-    .dot-unavailable {
-      background: #9b9ba4;
-    }
-
-    .dot-booked {
-      background: #c34c4c;
-    }
-
-    .dot-happy {
-      background: #9064bd;
-    }
+    .dot-available { background: #3c9b60; }
+    .dot-unavailable { background: #9b9ba4; }
+    .dot-booked { background: #c34c4c; }
+    .dot-happy { background: #9064bd; }
 
     .calendar-legend {
       display: flex;
@@ -235,15 +200,14 @@
       padding: 17px;
     }
 
-    .selected-day-panel h3 {
-      margin-top: 0;
-    }
+    .selected-day-panel h3 { margin-top: 0; }
 
     .availability-item,
     .admin-question,
     .booking-request,
     .challenge-card,
-    .challenge-question-card {
+    .challenge-question-card,
+    .reward-card {
       background: white;
       border: 1px solid var(--border);
       border-radius: 11px;
@@ -252,7 +216,8 @@
     }
 
     .availability-item p,
-    .booking-request p {
+    .booking-request p,
+    .reward-card p {
       margin: 7px 0;
     }
 
@@ -326,7 +291,8 @@
 
     .availability-actions,
     .booking-actions,
-    .challenge-actions {
+    .challenge-actions,
+    .reward-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -383,6 +349,57 @@
     .section-description {
       color: var(--muted);
       font-size: .9rem;
+    }
+
+    /* BIRTHDAY REWARDS */
+
+    .reward-card h3 {
+      margin-top: 0;
+      margin-bottom: 8px;
+    }
+
+    .reward-details {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 18px;
+      margin-top: 12px;
+    }
+
+    .reward-detail {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .reward-detail strong {
+      display: block;
+      color: var(--deep-purple);
+      font-size: .85rem;
+      margin-bottom: 3px;
+    }
+
+    .reward-delivery-pending {
+      background: #fff1d6;
+      color: #805800;
+    }
+
+    .reward-delivery-delivered {
+      background: var(--green);
+      color: #24643b;
+    }
+
+    .reward-redemption-unused {
+      background: #eee4f8;
+      color: #60458a;
+    }
+
+    .reward-redemption-redeemed {
+      background: var(--green);
+      color: #24643b;
+    }
+
+    .reward-redemption-expired {
+      background: var(--gray);
+      color: #555;
     }
 
     /* WEEKLY CHALLENGES */
@@ -446,13 +463,8 @@
       margin: 12px 0;
     }
 
-    .challenge-card h3 {
-      margin-top: 0;
-    }
-
-    .challenge-card p {
-      margin: 7px 0;
-    }
+    .challenge-card h3 { margin-top: 0; }
+    .challenge-card p { margin: 7px 0; }
 
     .challenge-card-actions {
       display: flex;
@@ -461,22 +473,12 @@
       margin-top: 12px;
     }
 
-    .challenge-actions {
-      margin-top: 22px;
-    }
-
-    #challengeFormHeading {
-      margin-top: 25px;
-    }
+    .challenge-actions { margin-top: 22px; }
+    #challengeFormHeading { margin-top: 25px; }
 
     @media (max-width: 850px) {
-      .calendar-layout {
-        grid-template-columns: 1fr;
-      }
-
-      .challenge-form-grid {
-        grid-template-columns: 1fr;
-      }
+      .calendar-layout { grid-template-columns: 1fr; }
+      .challenge-form-grid { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 520px) {
@@ -485,24 +487,19 @@
         padding: 8px;
       }
 
-      .panel {
-        padding: 13px;
-      }
+      .panel { padding: 13px; }
 
       .calendar-day {
         min-height: 62px;
         padding: 4px;
       }
 
-      .weekday {
-        font-size: 10px;
-      }
+      .weekday { font-size: 10px; }
 
-      .calendar-heading h2 {
-        font-size: 19px;
-      }
+      .calendar-heading h2 { font-size: 19px; }
 
-      .challenge-options-grid {
+      .challenge-options-grid,
+      .reward-details {
         grid-template-columns: 1fr;
       }
     }
@@ -515,7 +512,7 @@
   <header class="admin-topbar">
     <div>
       <h1>Cellfie Admin Dashboard</h1>
-      <p>Manage tutoring, student questions, bookings, and weekly challenges.</p>
+      <p>Manage tutoring, student questions, bookings, challenges, and birthday rewards.</p>
       <p id="adminEmail"></p>
     </div>
 
@@ -616,15 +613,34 @@
         </p>
       </div>
 
-      <button id="refreshBookings" class="secondary" type="button">
-        Refresh
-      </button>
+      <button id="refreshBookings" class="secondary" type="button">Refresh</button>
     </div>
 
     <p id="bookingAdminMessage" class="admin-message" aria-live="polite"></p>
 
-    <div id="adminBookingsList">
-      Loading booking requests...
+    <div id="adminBookingsList">Loading booking requests...</div>
+  </section>
+
+  <!-- BIRTHDAY REWARDS -->
+  <section class="panel" id="birthdayRewardsPanel">
+    <div class="admin-topbar">
+      <div>
+        <h2>Birthday Rewards</h2>
+        <p class="section-description">
+          View rewards earned by students and track which prizes have been delivered.
+          Delivery status is separate from coupon redemption status.
+        </p>
+      </div>
+
+      <button id="refreshRewards" class="secondary" type="button">
+        Refresh
+      </button>
+    </div>
+
+    <p id="rewardsAdminMessage" class="admin-message" aria-live="polite"></p>
+
+    <div id="adminRewardsList">
+      Loading birthday rewards...
     </div>
   </section>
 
@@ -641,9 +657,7 @@
 
     <p id="adminMessage" class="admin-message" aria-live="polite"></p>
 
-    <div id="adminQuestionsList">
-      Loading questions...
-    </div>
+    <div id="adminQuestionsList">Loading questions...</div>
   </section>
 
   <!-- WEEKLY BIOLOGY CHALLENGES -->
@@ -658,16 +672,12 @@
         </p>
       </div>
 
-      <button id="refreshChallenges" class="secondary" type="button">
-        Refresh
-      </button>
+      <button id="refreshChallenges" class="secondary" type="button">Refresh</button>
     </div>
 
     <p id="challengeAdminMessage" class="admin-message" aria-live="polite"></p>
 
-    <div id="adminChallengesList">
-      Loading challenges...
-    </div>
+    <div id="adminChallengesList">Loading challenges...</div>
 
     <hr>
 
@@ -723,9 +733,7 @@
       </p>
 
       <div id="challengeQuestionsEditor">
-        <div class="admin-empty">
-          Challenge question editor will load here.
-        </div>
+        <div class="admin-empty">Challenge question editor will load here.</div>
       </div>
 
       <div class="challenge-actions">
