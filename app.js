@@ -1401,6 +1401,7 @@ document.addEventListener("DOMContentLoaded", () => {
     ]);
   }
 
+
   // ==================================================
   // 20. PERMANENT BADGES
   // ==================================================
@@ -1424,41 +1425,54 @@ document.addEventListener("DOMContentLoaded", () => {
 
     try {
       const { data, error } = await db
-        .from("student_rewards")
-        .select("id,title,description,reward_type,status,source,awarded_at")
+        .from("student_badges")
+        .select(`
+          id,
+          awarded_at,
+          badge:badge_definitions (
+            id,
+            name,
+            description,
+            icon
+          )
+        `)
         .eq("student_id", currentUser.id)
-        .eq("reward_type", "badge")
         .order("awarded_at", { ascending: false });
 
       if (error) throw error;
 
-      const badges = data || [];
+      const badges = (data || []).filter(row => row.badge);
 
       if ($("earnedBadgesCount")) {
         $("earnedBadgesCount").textContent = String(badges.length);
       }
 
       const badgeMarkup = badges.length
-        ? badges.map(badge => `
-            <span
-              class="badge-pill"
-              title="${escapeHtml(badge.description || "Permanent earned badge")}"
-              style="
-                display:inline-flex;
-                align-items:center;
-                gap:6px;
-                margin:5px;
-                padding:9px 13px;
-                border-radius:20px;
-                background:#f1eafa;
-                border:1px solid #d8c6ec;
-                color:#57416f;
-                font-weight:700;
-              "
-            >
-              🏅 ${escapeHtml(badge.title)}
-            </span>
-          `).join("")
+        ? badges.map(row => {
+            const badge = row.badge;
+
+            return `
+              <span
+                class="badge-pill"
+                title="${escapeHtml(badge.description || "Permanent earned badge")}"
+                style="
+                  display:inline-flex;
+                  align-items:center;
+                  gap:6px;
+                  margin:5px;
+                  padding:9px 13px;
+                  border-radius:20px;
+                  background:#f1eafa;
+                  border:1px solid #d8c6ec;
+                  color:#57416f;
+                  font-weight:700;
+                "
+              >
+                ${escapeHtml(badge.icon || "🏅")}
+                ${escapeHtml(badge.name)}
+              </span>
+            `;
+          }).join("")
         : "<p>No badges earned yet. Keep learning!</p>";
 
       if ($("badgeCollection")) {
@@ -1478,6 +1492,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if ($("studentBadges")) {
         $("studentBadges").textContent = "Could not load your badges.";
+      }
+
+      if ($("earnedBadgesCount")) {
+        $("earnedBadgesCount").textContent = "—";
       }
     }
   }
