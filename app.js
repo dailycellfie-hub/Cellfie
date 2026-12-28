@@ -1,3 +1,4 @@
+
 /*
   CELLFIE FRONT END
   Student accounts + separate admin dashboard.
@@ -258,6 +259,26 @@ document.addEventListener("DOMContentLoaded", () => {
   // 3. ACCOUNT DISPLAY
   // ==================================================
 
+  function getStudentDisplayName(profile = currentProfile) {
+    const profileName = String(
+      profile?.display_name || ""
+    ).trim();
+
+    const metadataName = String(
+      currentUser?.user_metadata?.display_name || ""
+    ).trim();
+
+    // Use Auth metadata when the profile still has a placeholder.
+    if (
+      !profileName ||
+      profileName.toLowerCase() === "student"
+    ) {
+      return metadataName || profileName || "student";
+    }
+
+    return profileName;
+  }
+
   function updateAccountLink(displayName) {
     const accountLink = document.querySelector(".nav-account");
 
@@ -299,10 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if ($("loginSection")) $("loginSection").hidden = true;
     if ($("studentDashboard")) $("studentDashboard").hidden = false;
 
-    const displayName =
-      profile?.display_name ||
-      currentUser?.user_metadata?.display_name ||
-      "student";
+    const displayName = getStudentDisplayName(profile);
 
     if ($("welcomeName")) {
       $("welcomeName").textContent = displayName;
@@ -572,7 +590,6 @@ document.addEventListener("DOMContentLoaded", () => {
       profile?.display_name || ""
     ).trim();
 
-    // "student" is treated as a placeholder, not a real display name.
     const nameNeedsUpdating =
       !existingName ||
       existingName.toLowerCase() === "student";
@@ -595,8 +612,8 @@ document.addEventListener("DOMContentLoaded", () => {
       id: currentUser.id
     };
 
-    if (nameNeedsUpdating) {
-      updates.display_name = metadataName || "Student";
+    if (nameNeedsUpdating && metadataName) {
+      updates.display_name = metadataName;
     }
 
     if (birthdayNeedsUpdating) {
@@ -605,17 +622,36 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     try {
-      const { data, error } = await db
-        .from("profiles")
-        .upsert(updates, {
-          onConflict: "id"
-        })
-        .select("id,display_name,created_at,birthday_month,birthday_day")
-        .single();
+      let result;
 
-      if (error) throw error;
+      if (profileNeedsCreating) {
+        result = await db
+          .from("profiles")
+          .insert({
+            ...updates,
+            display_name: metadataName || "Student"
+          })
+          .select("id,display_name,created_at,birthday_month,birthday_day")
+          .single();
+      } else {
+        const changes = { ...updates };
+        delete changes.id;
 
-      return data;
+        if (Object.keys(changes).length === 0) {
+          return profile;
+        }
+
+        result = await db
+          .from("profiles")
+          .update(changes)
+          .eq("id", currentUser.id)
+          .select("id,display_name,created_at,birthday_month,birthday_day")
+          .maybeSingle();
+      }
+
+      if (result.error) throw result.error;
+
+      return result.data || profile;
 
     } catch (error) {
       console.error("Profile synchronization error:", error);
@@ -905,7 +941,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (error) throw error;
 
-      // Keep the Auth metadata synchronized with the profile name.
       const { error: metadataError } = await db.auth.updateUser({
         data: {
           display_name
@@ -1397,8 +1432,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (error) throw error;
 
-      // Badges are permanent account achievements.
-      // They are not removed when a coupon is used or expires.
       const badges = data || [];
 
       if ($("earnedBadgesCount")) {
@@ -2653,10 +2686,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let extraMessage = getPrizeExtraDescription(prize);
 
     if (prize.reward_type === "birthday_message") {
-      const name =
-        currentProfile?.display_name ||
-        currentUser?.user_metadata?.display_name ||
-        "student";
+      const name = getStudentDisplayName();
 
       extraMessage =
         `Happy birthday, ${name}! We hope your day is full of happiness, ` +
@@ -2776,8 +2806,6 @@ document.addEventListener("DOMContentLoaded", () => {
       renderStudentRewards(birthdayRewards);
 
       await updateBirthdayEligibility();
-
-      // Refresh the permanent badge display too.
       await loadBadgeCollection();
 
     } catch (error) {
@@ -3190,7 +3218,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderBirthdayResult(prize, result);
 
-      // Reload permanent badge collection after every spin.
       await loadBadgeCollection();
 
       const { data: updatedRewards, error: updatedRewardsError } = await db
