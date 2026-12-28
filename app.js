@@ -548,65 +548,77 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 11. SESSION INITIALIZATION
+  // 11. SESSION INITIALIZATION AND PROFILE SYNC
   // ==================================================
 
   async function syncBirthdayFromMetadata(profile) {
-    if (!currentUser) return profile;
+    if (!currentUser || !db) return profile;
 
-    const month = Number(currentUser.user_metadata?.birthday_month);
-    const day = Number(currentUser.user_metadata?.birthday_day);
+    const metadata = currentUser.user_metadata || {};
 
-    if (!validBirthday(month, day)) {
-      return profile;
-    }
+    const metadataName = String(
+      metadata.display_name || ""
+    ).trim();
+
+    const metadataMonth = Number(metadata.birthday_month);
+    const metadataDay = Number(metadata.birthday_day);
+
+    const hasMetadataBirthday = validBirthday(
+      metadataMonth,
+      metadataDay
+    );
+
+    const existingName = String(
+      profile?.display_name || ""
+    ).trim();
+
+    // "student" is treated as a placeholder, not a real display name.
+    const nameNeedsUpdating =
+      !existingName ||
+      existingName.toLowerCase() === "student";
+
+    const birthdayNeedsUpdating =
+      hasMetadataBirthday &&
+      (!profile?.birthday_month || !profile?.birthday_day);
+
+    const profileNeedsCreating = !profile;
 
     if (
-      profile?.birthday_month &&
-      profile?.birthday_day
+      !profileNeedsCreating &&
+      !nameNeedsUpdating &&
+      !birthdayNeedsUpdating
     ) {
       return profile;
     }
 
+    const updates = {
+      id: currentUser.id
+    };
+
+    if (nameNeedsUpdating) {
+      updates.display_name = metadataName || "Student";
+    }
+
+    if (birthdayNeedsUpdating) {
+      updates.birthday_month = metadataMonth;
+      updates.birthday_day = metadataDay;
+    }
+
     try {
-      if (profile) {
-        const { error } = await db
-          .from("profiles")
-          .update({
-            birthday_month: month,
-            birthday_day: day
-          })
-          .eq("id", currentUser.id);
-
-        if (error) throw error;
-
-        return {
-          ...profile,
-          birthday_month: month,
-          birthday_day: day
-        };
-      }
-
       const { data, error } = await db
         .from("profiles")
-        .upsert({
-          id: currentUser.id,
-          display_name:
-            currentUser.user_metadata?.display_name || "student",
-          birthday_month: month,
-          birthday_day: day
-        }, {
+        .upsert(updates, {
           onConflict: "id"
         })
         .select("id,display_name,created_at,birthday_month,birthday_day")
-        .maybeSingle();
+        .single();
 
       if (error) throw error;
 
-      return data || profile;
+      return data;
 
     } catch (error) {
-      console.error("Birthday profile synchronization error:", error);
+      console.error("Profile synchronization error:", error);
       return profile;
     }
   }
@@ -892,6 +904,20 @@ document.addEventListener("DOMContentLoaded", () => {
         .eq("id", currentUser.id);
 
       if (error) throw error;
+
+      // Keep the Auth metadata synchronized with the profile name.
+      const { error: metadataError } = await db.auth.updateUser({
+        data: {
+          display_name
+        }
+      });
+
+      if (metadataError) {
+        console.error(
+          "Display name metadata synchronization warning:",
+          metadataError
+        );
+      }
 
       currentProfile = { ...currentProfile, display_name };
 
@@ -1341,7 +1367,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 20. BADGES
+  // 20. PERMANENT BADGES
   // ==================================================
 
   async function loadBadgeCollection() {
@@ -1364,13 +1390,15 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const { data, error } = await db
         .from("student_rewards")
-        .select("id,title,description,reward_type,status,source")
+        .select("id,title,description,reward_type,status,source,awarded_at")
         .eq("student_id", currentUser.id)
         .eq("reward_type", "badge")
         .order("awarded_at", { ascending: false });
 
       if (error) throw error;
 
+      // Badges are permanent account achievements.
+      // They are not removed when a coupon is used or expires.
       const badges = data || [];
 
       if ($("earnedBadgesCount")) {
@@ -1379,7 +1407,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const badgeMarkup = badges.length
         ? badges.map(badge => `
-            <span class="badge-pill" title="${escapeHtml(badge.description || "")}">
+            <span
+              class="badge-pill"
+              title="${escapeHtml(badge.description || "Permanent earned badge")}"
+              style="
+                display:inline-flex;
+                align-items:center;
+                gap:6px;
+                margin:5px;
+                padding:9px 13px;
+                border-radius:20px;
+                background:#f1eafa;
+                border:1px solid #d8c6ec;
+                color:#57416f;
+                font-weight:700;
+              "
+            >
               🏅 ${escapeHtml(badge.title)}
             </span>
           `).join("")
@@ -2430,7 +2473,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (prize.reward_type === "badge") {
-      return "A special birthday badge for your student account.";
+      return "This is a permanent badge on your Cellfie student account. It does not expire.";
     }
 
     return prize.description || "";
@@ -2459,8 +2502,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Five equal visual slices.
-  // The actual prize odds remain controlled by Supabase.
   function renderBirthdayWheel(prizes) {
     const container = $("birthdayReward");
 
@@ -2561,7 +2602,7 @@ document.addEventListener("DOMContentLoaded", () => {
               position:relative;
               overflow:hidden;
             "
-            aria-label="Birthday rewards wheel with five equal-sized prize sections"
+            aria-label="Birthday rewards wheel with five prize sections"
           >
             ${wheelLabels}
 
@@ -2625,6 +2666,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (result.coupon_code) {
       extraMessage +=
         ` Your coupon code is: ${result.coupon_code}.`;
+    }
+
+    if (prize.reward_type === "badge") {
+      extraMessage =
+        "Your Exclusive Birthday Badge has been permanently added to your Cellfie account. You can find it in your badge collection.";
     }
 
     container.innerHTML = `
@@ -2731,6 +2777,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
       await updateBirthdayEligibility();
 
+      // Refresh the permanent badge display too.
+      await loadBadgeCollection();
+
     } catch (error) {
       console.error("Birthday rewards loading error:", error);
 
@@ -2754,7 +2803,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // Existing accounts can save their birthday here.
   async function updateBirthdayEligibility() {
     const message = $("birthdayEligibilityMessage");
     const button = $("birthdaySpinButton");
@@ -2855,7 +2903,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 .upsert({
                   id: currentUser.id,
                   display_name:
-                    currentUser.user_metadata?.display_name || "student",
+                    currentUser.user_metadata?.display_name || "Student",
                   ...birthdayData
                 }, {
                   onConflict: "id"
@@ -2966,8 +3014,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!container) return;
 
-    // Admin messages remain hidden until marked as delivered.
-    // Regular birthday-wheel prizes remain visible.
     const visibleRewards = (rewards || []).filter(reward => {
       if (reward.source === "admin_message") {
         return reward.delivery_status === "delivered";
@@ -3042,6 +3088,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     "Your bonus study guide reward has been recorded. The guide itself still needs to be added to the resource library.";
                 }
 
+                if (reward.reward_type === "badge") {
+                  description =
+                    "This badge is permanently saved to your Cellfie account and does not expire.";
+                }
+
                 return `
                   <article class="reward-item">
                     <span>${emoji}</span>
@@ -3059,7 +3110,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         · Awarded ${escapeHtml(formatDate(reward.awarded_at))}
                       </p>
 
-                      ${reward.expires_at
+                      ${reward.expires_at && reward.reward_type !== "badge"
                         ? `<p class="small-note">Expires: ${escapeHtml(formatDate(reward.expires_at))}</p>`
                         : ""
                       }
@@ -3115,8 +3166,6 @@ document.addEventListener("DOMContentLoaded", () => {
         );
       }
 
-      // The visual wheel has equal slices.
-      // The database still selects the actual prize using its saved odds.
       const prizeIndex = birthdayPrizes.findIndex(
         item => item.id === prize.id
       );
@@ -3141,6 +3190,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderBirthdayResult(prize, result);
 
+      // Reload permanent badge collection after every spin.
       await loadBadgeCollection();
 
       const { data: updatedRewards, error: updatedRewardsError } = await db
