@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -22,9 +23,7 @@
       --gray: #eeeef1;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -39,13 +38,8 @@
       padding: 15px;
     }
 
-    h1, h2, h3 {
-      color: var(--deep-purple);
-    }
-
-    p {
-      line-height: 1.6;
-    }
+    h1, h2, h3 { color: var(--deep-purple); }
+    p { line-height: 1.6; }
 
     button, .button {
       display: inline-block;
@@ -60,14 +54,8 @@
       cursor: pointer;
     }
 
-    button:hover, .button:hover {
-      opacity: .88;
-    }
-
-    button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
+    button:hover, .button:hover { opacity: .88; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
 
     .secondary {
       background: var(--pink);
@@ -88,9 +76,7 @@
       margin-bottom: 20px;
     }
 
-    #adminEmail {
-      color: var(--muted);
-    }
+    #adminEmail { color: var(--muted); }
 
     hr {
       border: 0;
@@ -123,9 +109,7 @@
       margin-bottom: 18px;
     }
 
-    .calendar-heading h2 {
-      margin: 0;
-    }
+    .calendar-heading h2 { margin: 0; }
 
     .calendar-grid {
       display: grid;
@@ -156,9 +140,7 @@
       min-width: 0;
     }
 
-    .calendar-day:hover {
-      background: #f7f2fb;
-    }
+    .calendar-day:hover { background: #f7f2fb; }
 
     .calendar-day.selected {
       border: 2px solid var(--purple);
@@ -175,13 +157,8 @@
       place-items: center;
     }
 
-    .calendar-day.other-month {
-      opacity: .35;
-    }
-
-    .day-number {
-      font-weight: 700;
-    }
+    .calendar-day.other-month { opacity: .35; }
+    .day-number { font-weight: 700; }
 
     .day-indicators {
       display: flex;
@@ -196,21 +173,10 @@
       display: inline-block;
     }
 
-    .dot-available {
-      background: #3c9b60;
-    }
-
-    .dot-unavailable {
-      background: #9b9ba4;
-    }
-
-    .dot-booked {
-      background: #c34c4c;
-    }
-
-    .dot-happy {
-      background: #9064bd;
-    }
+    .dot-available { background: #3c9b60; }
+    .dot-unavailable { background: #9b9ba4; }
+    .dot-booked { background: #c34c4c; }
+    .dot-happy { background: #9064bd; }
 
     .calendar-legend {
       display: flex;
@@ -234,9 +200,7 @@
       padding: 17px;
     }
 
-    .selected-day-panel h3 {
-      margin-top: 0;
-    }
+    .selected-day-panel h3 { margin-top: 0; }
 
     .availability-item,
     .admin-question,
@@ -253,9 +217,7 @@
 
     .availability-item p,
     .booking-request p,
-    .birthday-reward-card p {
-      margin: 7px 0;
-    }
+    .birthday-reward-card p { margin: 7px 0; }
 
     .status-pill {
       display: inline-block;
@@ -265,40 +227,13 @@
       font-weight: 700;
     }
 
-    .status-available {
-      background: var(--green);
-      color: #24643b;
-    }
-
-    .status-unavailable {
-      background: var(--gray);
-      color: #555;
-    }
-
-    .status-booked {
-      background: var(--red);
-      color: #963535;
-    }
-
-    .status-happy {
-      background: #eee4f8;
-      color: #60458a;
-    }
-
-    .status-draft {
-      background: #eeeef1;
-      color: #555;
-    }
-
-    .status-published {
-      background: var(--green);
-      color: #24643b;
-    }
-
-    .status-archived {
-      background: var(--pink);
-      color: var(--deep-purple);
-    }
+    .status-available { background: var(--green); color: #24643b; }
+    .status-unavailable { background: var(--gray); color: #555; }
+    .status-booked { background: var(--red); color: #963535; }
+    .status-happy { background: #eee4f8; color: #60458a; }
+    .status-draft { background: #eeeef1; color: #555; }
+    .status-published { background: var(--green); color: #24643b; }
+    .status-archived { background: var(--pink); color: var(--deep-purple); }
 
     .availability-form {
       display: grid;
@@ -334,20 +269,9 @@
       margin-top: 12px;
     }
 
-    .booking-status-pending {
-      background: #fff1d6;
-      color: #805800;
-    }
-
-    .booking-status-approved {
-      background: var(--green);
-      color: #24643b;
-    }
-
-    .booking-status-declined {
-      background: var(--red);
-      color: #963535;
-    }
+    .booking-status-pending { background: #fff1d6; color: #805800; }
+    .booking-status-approved { background: var(--green); color: #24643b; }
+    .booking-status-declined { background: var(--red); color: #963535; }
 
     .admin-message {
       margin: 12px 0;
@@ -362,10 +286,7 @@
       color: var(--muted);
     }
 
-    .admin-meta {
-      color: var(--muted);
-      font-size: .9rem;
-    }
+    .admin-meta { color: var(--muted); font-size: .9rem; }
 
     .admin-answer {
       background: #f7f4fb;
@@ -388,9 +309,7 @@
 
     /* BIRTHDAY REWARDS */
 
-    .birthday-reward-card h3 {
-      margin: 0 0 10px;
-    }
+    .birthday-reward-card h3 { margin: 0 0 10px; }
 
     .birthday-reward-card .reward-details {
       display: grid;
@@ -418,8 +337,51 @@
       color: #555;
     }
 
-    .birthday-reward-actions {
-      margin-top: 14px;
+    .birthday-reward-actions { margin-top: 14px; }
+
+    /* BIRTHDAY MESSAGE COMPOSER */
+
+    .birthday-message-composer {
+      background: #faf8fc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-top: 24px;
+    }
+
+    .birthday-message-composer h3 { margin-top: 0; }
+
+    #birthdayMessageForm {
+      display: grid;
+      gap: 10px;
+    }
+
+    #birthdayMessageForm label {
+      display: block;
+      color: var(--deep-purple);
+      font-weight: 600;
+      margin-top: 5px;
+    }
+
+    #birthdayMessageStudent,
+    #birthdayMessageText {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: white;
+      color: var(--text);
+      font: inherit;
+    }
+
+    #birthdayMessageText {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    #birthdayMessageStatus {
+      margin: 5px 0 0;
+      font-weight: 600;
     }
 
     /* WEEKLY CHALLENGES */
@@ -483,13 +445,8 @@
       margin: 12px 0;
     }
 
-    .challenge-card h3 {
-      margin-top: 0;
-    }
-
-    .challenge-card p {
-      margin: 7px 0;
-    }
+    .challenge-card h3 { margin-top: 0; }
+    .challenge-card p { margin: 7px 0; }
 
     .challenge-card-actions {
       display: flex;
@@ -498,50 +455,21 @@
       margin-top: 12px;
     }
 
-    .challenge-actions {
-      margin-top: 22px;
-    }
-
-    #challengeFormHeading {
-      margin-top: 25px;
-    }
+    .challenge-actions { margin-top: 22px; }
+    #challengeFormHeading { margin-top: 25px; }
 
     @media (max-width: 850px) {
-      .calendar-layout {
-        grid-template-columns: 1fr;
-      }
-
-      .challenge-form-grid {
-        grid-template-columns: 1fr;
-      }
+      .calendar-layout { grid-template-columns: 1fr; }
+      .challenge-form-grid { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 520px) {
-      .admin-page {
-        width: 96%;
-        padding: 8px;
-      }
-
-      .panel {
-        padding: 13px;
-      }
-
-      .calendar-day {
-        min-height: 62px;
-        padding: 4px;
-      }
-
-      .weekday {
-        font-size: 10px;
-      }
-
-      .calendar-heading h2 {
-        font-size: 19px;
-      }
-
-      .challenge-options-grid {
-        grid-template-columns: 1fr;
-      }
+      .admin-page { width: 96%; padding: 8px; }
+      .panel { padding: 13px; }
+      .calendar-day { min-height: 62px; padding: 4px; }
+      .weekday { font-size: 10px; }
+      .calendar-heading h2 { font-size: 19px; }
+      .challenge-options-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -591,9 +519,7 @@
         <h3 id="selectedDateHeading">Select a date</h3>
         <p class="section-description">Manage tutoring availability for the selected day.</p>
 
-        <div id="selectedDaySlots">
-          Choose a date on the calendar.
-        </div>
+        <div id="selectedDaySlots">Choose a date on the calendar.</div>
 
         <hr>
 
@@ -653,16 +579,11 @@
         </p>
       </div>
 
-      <button id="refreshBookings" class="secondary" type="button">
-        Refresh
-      </button>
+      <button id="refreshBookings" class="secondary" type="button">Refresh</button>
     </div>
 
     <p id="bookingAdminMessage" class="admin-message" aria-live="polite"></p>
-
-    <div id="adminBookingsList">
-      Loading booking requests...
-    </div>
+    <div id="adminBookingsList">Loading booking requests...</div>
   </section>
 
   <!-- BIRTHDAY REWARDS -->
@@ -675,15 +596,51 @@
         </p>
       </div>
 
-      <button id="refreshBirthdayRewards" class="secondary" type="button">
-        Refresh
-      </button>
+      <button id="refreshBirthdayRewards" class="secondary" type="button">Refresh</button>
     </div>
 
     <p id="birthdayRewardsMessage" class="admin-message" aria-live="polite"></p>
 
     <div id="adminBirthdayRewardsList">
       Loading birthday rewards...
+    </div>
+
+    <!-- NEW: PERSONALIZED BIRTHDAY MESSAGE COMPOSER -->
+    <div class="birthday-message-composer">
+      <h3>Send a Personalized Birthday Message 💌</h3>
+
+      <p class="section-description">
+        Choose a student and write a personal birthday message.
+        The message will be saved as pending until you mark it as delivered.
+        Students will then be able to see it in their Rewards Inbox.
+      </p>
+
+      <form id="birthdayMessageForm">
+
+        <div>
+          <label for="birthdayMessageStudent">Select student</label>
+          <select id="birthdayMessageStudent" required>
+            <option value="">Loading students...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="birthdayMessageText">Your message</label>
+          <textarea
+            id="birthdayMessageText"
+            maxlength="1000"
+            placeholder="Write a personalized birthday message..."
+            required
+          ></textarea>
+        </div>
+
+        <button type="submit" id="saveBirthdayMessageButton">
+          Save Birthday Message
+        </button>
+
+        <p id="birthdayMessageStatus" role="status" aria-live="polite"></p>
+
+      </form>
     </div>
   </section>
 
@@ -699,10 +656,7 @@
     </div>
 
     <p id="adminMessage" class="admin-message" aria-live="polite"></p>
-
-    <div id="adminQuestionsList">
-      Loading questions...
-    </div>
+    <div id="adminQuestionsList">Loading questions...</div>
   </section>
 
   <!-- WEEKLY BIOLOGY CHALLENGES -->
@@ -717,16 +671,11 @@
         </p>
       </div>
 
-      <button id="refreshChallenges" class="secondary" type="button">
-        Refresh
-      </button>
+      <button id="refreshChallenges" class="secondary" type="button">Refresh</button>
     </div>
 
     <p id="challengeAdminMessage" class="admin-message" aria-live="polite"></p>
-
-    <div id="adminChallengesList">
-      Loading challenges...
-    </div>
+    <div id="adminChallengesList">Loading challenges...</div>
 
     <hr>
 
@@ -782,9 +731,7 @@
       </p>
 
       <div id="challengeQuestionsEditor">
-        <div class="admin-empty">
-          Challenge question editor will load here.
-        </div>
+        <div class="admin-empty">Challenge question editor will load here.</div>
       </div>
 
       <div class="challenge-actions">
