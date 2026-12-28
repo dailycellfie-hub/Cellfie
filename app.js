@@ -1,8 +1,10 @@
+
 /*
   CELLFIE FRONT END
   Student accounts + separate admin dashboard.
   AI tutor removed. Students receive manual responses.
-  Weekly biology challenges, challenge history, and leaderboard.
+  Weekly biology challenges, challenge history, leaderboard,
+  and birthday rewards.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -14,8 +16,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const SUPABASE_URL = "https://dsiqvnxktwjvjedrcovn.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_5PICLM9ltxkXXBjCAsDcRw_cvrcmZQ6";
-
   const ADMIN_PAGE = "admin.html";
+
   const $ = (id) => document.getElementById(id);
 
   let db = null;
@@ -29,10 +31,14 @@ document.addEventListener("DOMContentLoaded", () => {
   let authInitialized = false;
   let authChangeTimer = null;
 
-  // Challenge state
   let activeChallenge = null;
   let activeChallengeQuestions = [];
   let challengeSubmitting = false;
+
+  // Birthday reward state
+  let birthdayPrizes = [];
+  let birthdayRewards = [];
+  let birthdaySpinInProgress = false;
 
   if (window.supabase) {
     try {
@@ -101,7 +107,6 @@ document.addEventListener("DOMContentLoaded", () => {
   function formatDate(value) {
     if (!value) return "Date unavailable";
 
-    // Treat date-only values as local calendar dates.
     if (
       typeof value === "string" &&
       /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -209,6 +214,40 @@ document.addEventListener("DOMContentLoaded", () => {
     return localDate.toISOString().slice(0, 10);
   }
 
+  function getNewYorkDateParts() {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric"
+    }).formatToParts(new Date());
+
+    const result = {};
+
+    parts.forEach(part => {
+      if (part.type !== "literal") {
+        result[part.type] = Number(part.value);
+      }
+    });
+
+    return result;
+  }
+
+  function getNewYorkYear() {
+    return getNewYorkDateParts().year;
+  }
+
+  function validBirthday(month, day) {
+    return (
+      Number.isInteger(month) &&
+      Number.isInteger(day) &&
+      month >= 1 &&
+      month <= 12 &&
+      day >= 1 &&
+      day <= 31
+    );
+  }
+
   // ==================================================
   // 3. ACCOUNT DISPLAY
   // ==================================================
@@ -234,7 +273,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if ($("signupSection")) $("signupSection").hidden = false;
     if ($("loginSection")) $("loginSection").hidden = false;
     if ($("studentDashboard")) $("studentDashboard").hidden = true;
-
     if ($("adminPanel")) $("adminPanel").hidden = true;
 
     savedResourceIds.clear();
@@ -283,6 +321,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loadBadgeCollection();
     loadWeeklyChallenge();
     loadChallengeHistory();
+    loadBirthdayRewards();
   }
 
   // ==================================================
@@ -449,13 +488,8 @@ document.addEventListener("DOMContentLoaded", () => {
       panel.classList.toggle("active", active);
     });
 
-    if (target === "saved") {
-      loadSavedResources();
-    }
-
-    if (target === "activity") {
-      loadDashboardActivity();
-    }
+    if (target === "saved") loadSavedResources();
+    if (target === "activity") loadDashboardActivity();
 
     if (target === "overview") {
       loadBadgeCollection();
@@ -511,6 +545,66 @@ document.addEventListener("DOMContentLoaded", () => {
   // 11. SESSION INITIALIZATION
   // ==================================================
 
+  async function syncBirthdayFromMetadata(profile) {
+    if (!currentUser) return profile;
+
+    const month = Number(currentUser.user_metadata?.birthday_month);
+    const day = Number(currentUser.user_metadata?.birthday_day);
+
+    if (!validBirthday(month, day)) {
+      return profile;
+    }
+
+    if (
+      profile?.birthday_month &&
+      profile?.birthday_day
+    ) {
+      return profile;
+    }
+
+    try {
+      if (profile) {
+        const { error } = await db
+          .from("profiles")
+          .update({
+            birthday_month: month,
+            birthday_day: day
+          })
+          .eq("id", currentUser.id);
+
+        if (error) throw error;
+
+        return {
+          ...profile,
+          birthday_month: month,
+          birthday_day: day
+        };
+      }
+
+      const { data, error } = await db
+        .from("profiles")
+        .upsert({
+          id: currentUser.id,
+          display_name:
+            currentUser.user_metadata?.display_name || "student",
+          birthday_month: month,
+          birthday_day: day
+        }, {
+          onConflict: "id"
+        })
+        .select("id,display_name,created_at,birthday_month,birthday_day")
+        .maybeSingle();
+
+      if (error) throw error;
+
+      return data || profile;
+
+    } catch (error) {
+      console.error("Birthday profile synchronization error:", error);
+      return profile;
+    }
+  }
+
   function refreshSession() {
     if (!db) return Promise.resolve();
 
@@ -540,14 +634,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const { data: profile, error: profileError } = await db
           .from("profiles")
-          .select("id,display_name,created_at")
+          .select("id,display_name,created_at,birthday_month,birthday_day")
           .eq("id", currentUser.id)
           .maybeSingle();
 
         if (profileError) {
           console.error("Profile loading error:", profileError);
+          currentProfile = null;
         } else {
-          currentProfile = profile || null;
+          currentProfile = await syncBirthdayFromMetadata(profile || null);
         }
 
         showDashboard(currentProfile);
@@ -581,6 +676,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const displayName = $("signupName")?.value.trim() || "";
     const email = $("signupEmail")?.value.trim() || "";
     const password = $("signupPassword")?.value || "";
+    const birthdayValue = $("signupBirthday")?.value || "";
 
     if (displayName.length < 2) {
       return setMessage(
@@ -598,6 +694,28 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
+    let birthdayMetadata = {};
+
+    if (birthdayValue) {
+      const parts = birthdayValue.split("-").map(Number);
+
+      const month = parts[1];
+      const day = parts[2];
+
+      if (!validBirthday(month, day)) {
+        return setMessage(
+          "signupMessage",
+          "Enter a valid birthday.",
+          true
+        );
+      }
+
+      birthdayMetadata = {
+        birthday_month: month,
+        birthday_day: day
+      };
+    }
+
     setButtonLoading(button, true, "Creating account...");
 
     try {
@@ -605,7 +723,10 @@ document.addEventListener("DOMContentLoaded", () => {
         email,
         password,
         options: {
-          data: { display_name: displayName }
+          data: {
+            display_name: displayName,
+            ...birthdayMetadata
+          }
         }
       });
 
@@ -1170,9 +1291,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   ${escapeHtml(status.label)}
                 </div>
 
-                <p>
-                  ${escapeHtml(status.message)}
-                </p>
+                <p>${escapeHtml(status.message)}</p>
 
                 <p class="small-note">
                   Request submitted:
@@ -1220,13 +1339,64 @@ document.addEventListener("DOMContentLoaded", () => {
   // ==================================================
 
   async function loadBadgeCollection() {
-    if ($("earnedBadgesCount")) {
-      $("earnedBadgesCount").textContent = "—";
+    if (!db || !currentUser) {
+      if ($("earnedBadgesCount")) {
+        $("earnedBadgesCount").textContent = "—";
+      }
+
+      if ($("badgeCollection")) {
+        $("badgeCollection").textContent = "Log in to view your badges.";
+      }
+
+      if ($("studentBadges")) {
+        $("studentBadges").textContent = "Log in to view your badges.";
+      }
+
+      return;
     }
 
-    if ($("badgeCollection")) {
-      $("badgeCollection").textContent =
-        "Badge tracking will be available after the badge tables are added to the database.";
+    try {
+      const { data, error } = await db
+        .from("student_rewards")
+        .select("id,title,description,reward_type,status,source")
+        .eq("student_id", currentUser.id)
+        .eq("reward_type", "badge")
+        .order("awarded_at", { ascending: false });
+
+      if (error) throw error;
+
+      const badges = data || [];
+
+      if ($("earnedBadgesCount")) {
+        $("earnedBadgesCount").textContent = String(badges.length);
+      }
+
+      const badgeMarkup = badges.length
+        ? badges.map(badge => `
+            <span class="badge-pill" title="${escapeHtml(badge.description || "")}">
+              🏅 ${escapeHtml(badge.title)}
+            </span>
+          `).join("")
+        : "<p>No badges earned yet. Keep learning!</p>";
+
+      if ($("badgeCollection")) {
+        $("badgeCollection").innerHTML = badgeMarkup;
+      }
+
+      if ($("studentBadges")) {
+        $("studentBadges").innerHTML = badgeMarkup;
+      }
+
+    } catch (error) {
+      console.error("Badge loading error:", error);
+
+      if ($("badgeCollection")) {
+        $("badgeCollection").textContent = "Could not load your badges.";
+      }
+
+      if ($("studentBadges")) {
+        $("studentBadges").textContent = "Could not load your badges.";
+      }
     }
   }
 
@@ -1329,7 +1499,6 @@ document.addEventListener("DOMContentLoaded", () => {
           time += 30
         ) {
           const timeValue = minutesToTime(time);
-
           const existing = availableTimes.get(timeValue);
 
           const isHappyHour =
@@ -1498,9 +1667,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const container = $("weeklyChallenge");
 
     if (container) {
-      container.innerHTML = `
-        <p>${escapeHtml(message)}</p>
-      `;
+      container.innerHTML = `<p>${escapeHtml(message)}</p>`;
     }
 
     if ($("challengeMessage")) {
@@ -1543,7 +1710,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     container.innerHTML = "<p>Loading this week's biology challenge...</p>";
-
     setMessage("challengeMessage", "");
 
     try {
@@ -1604,7 +1770,6 @@ document.addEventListener("DOMContentLoaded", () => {
           <h4>${escapeHtml(challenge.title)}</h4>
           <p>This challenge is not ready yet. Please check back later.</p>
         `;
-
         return;
       }
 
@@ -1724,7 +1889,6 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
 
     if (challengeSubmitting) return;
-
     if (!requireLogin("challengeMessage", "weekly challenges")) return;
 
     if (!activeChallenge || activeChallengeQuestions.length !== 10) {
@@ -1909,9 +2073,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (!container) return;
 
-    container.innerHTML = `
-      <p>${escapeHtml(message)}</p>
-    `;
+    container.innerHTML = `<p>${escapeHtml(message)}</p>`;
   }
 
   async function loadChallengeHistory() {
@@ -1929,8 +2091,6 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const today = getLocalDateString();
 
-      // Only retrieve previous published or archived challenges.
-      // Drafts and future challenges are excluded.
       const { data: challenges, error: challengeError } = await db
         .from("challenges")
         .select("id,title,week_start,week_end,status")
@@ -1947,7 +2107,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
 
-      // Retrieve only this student's own attempts.
       const { data: attempts, error: attemptError } = await db
         .from("challenge_attempts")
         .select("challenge_id,score,total_questions,submitted_at")
@@ -1988,10 +2147,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 – ${escapeHtml(formatDate(challenge.week_end))}
               </p>
 
-              <p>
-                <strong>Status:</strong>
-                Completed
-              </p>
+              <p><strong>Status:</strong> Completed</p>
 
               <p>
                 <strong>Your score:</strong>
@@ -2023,10 +2179,7 @@ document.addEventListener("DOMContentLoaded", () => {
               – ${escapeHtml(formatDate(challenge.week_end))}
             </p>
 
-            <p>
-              <strong>Status:</strong>
-              Not completed
-            </p>
+            <p><strong>Status:</strong> Not completed</p>
 
           </article>
         `;
@@ -2034,9 +2187,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       container.innerHTML = `
         <div class="challenge-history-heading">
-          <p>
-            Your previous challenge results are listed below.
-          </p>
+          <p>Your previous challenge results are listed below.</p>
           <p class="small-note">
             Completed challenges include your score and submission date.
             Missed challenges are marked Not completed.
@@ -2236,19 +2387,558 @@ document.addEventListener("DOMContentLoaded", () => {
   // 25. BIRTHDAY REWARDS
   // ==================================================
 
-  function showBirthdayUnavailable() {
-    if ($("birthdayMessage")) {
-      setMessage(
-        "birthdayMessage",
-        "Birthday rewards are not connected yet. Eligibility, annual limits, and reward records need secure database functions."
-      );
+  const birthdayColors = [
+    "#f4dce9",
+    "#e9def8",
+    "#f8e7ef",
+    "#d8c6ec",
+    "#f4dce9"
+  ];
+
+  function getPrizeEmoji(type) {
+    const emojis = {
+      birthday_message: "💌",
+      badge: "🏅",
+      study_guide: "📚",
+      coupon: "🎟️"
+    };
+
+    return emojis[type] || "🎁";
+  }
+
+  function getPrizeExtraDescription(prize) {
+    if (prize.title === "20% Off Regular Tutoring") {
+      return "Valid for regular tutoring only. It does not apply to Happy Hour sessions.";
     }
 
-    if ($("birthdaySpinButton")) {
-      $("birthdaySpinButton").disabled = true;
-      $("birthdaySpinButton").textContent = "Coming soon";
+    if (prize.title === "Extra 10% Off Happy Hour") {
+      return "An additional 10% off the Happy Hour tutoring price.";
+    }
+
+    if (prize.reward_type === "study_guide") {
+      return "Your study guide reward has been recorded. The guide itself still needs to be added to the resource library.";
+    }
+
+    if (prize.reward_type === "birthday_message") {
+      return "A special birthday message from Cellfie.";
+    }
+
+    if (prize.reward_type === "badge") {
+      return "A special birthday badge for your student account.";
+    }
+
+    return prize.description || "";
+  }
+
+  function showBirthdayUnavailable() {
+    const wheelContainer = $("birthdayReward");
+    const rewardsContainer = $("rewardsContent");
+
+    birthdayPrizes = [];
+    birthdayRewards = [];
+
+    if (wheelContainer) {
+      wheelContainer.innerHTML = `
+        <div class="reward-panel">
+          <h3>🎂 Birthday Rewards</h3>
+          <p>Log in to view your birthday rewards and spin eligibility.</p>
+        </div>
+      `;
+    }
+
+    if (rewardsContainer) {
+      rewardsContainer.innerHTML = `
+        <p>Log in to see rewards you've earned.</p>
+      `;
     }
   }
+
+  function renderBirthdayWheel(prizes) {
+    const container = $("birthdayReward");
+
+    if (!container) return;
+
+    const totalWeight = prizes.reduce(
+      (sum, prize) => sum + Number(prize.probability_weight || 0),
+      0
+    );
+
+    if (!prizes.length || totalWeight <= 0) {
+      container.innerHTML = `
+        <div class="reward-panel">
+          <h3>🎂 Birthday Rewards</h3>
+          <p>There are no active birthday prizes right now.</p>
+        </div>
+      `;
+      return;
+    }
+
+    let currentAngle = 0;
+
+    const gradientParts = prizes.map((prize, index) => {
+      const segmentAngle =
+        Number(prize.probability_weight) / totalWeight * 360;
+
+      const start = currentAngle;
+      const end = currentAngle + segmentAngle;
+
+      currentAngle = end;
+
+      return `${birthdayColors[index % birthdayColors.length]} ${start}deg ${end}deg`;
+    });
+
+    const gradient = `conic-gradient(${gradientParts.join(", ")})`;
+
+    const legend = prizes.map(prize => {
+      const percentage = Math.round(
+        Number(prize.probability_weight) / totalWeight * 100
+      );
+
+      return `
+        <div>
+          <span>${getPrizeEmoji(prize.reward_type)}</span>
+          <div>
+            <strong>${escapeHtml(prize.title)}</strong>
+            <p class="small-note">${percentage}% chance</p>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="reward-panel">
+        <h3>🎂 Your Birthday Rewards</h3>
+
+        <p>
+          Celebrate your birthday with a chance to earn one of five
+          special Cellfie rewards!
+        </p>
+
+        <div id="birthdayEligibilityMessage" class="notice">
+          Checking your birthday eligibility...
+        </div>
+
+        <div class="wheel-wrap">
+          <div class="wheel-pointer">▼</div>
+          <div
+            id="birthdayWheelGraphic"
+            class="birthday-wheel"
+            style="background:${gradient};"
+            aria-label="Birthday rewards wheel"
+          >
+            <span style="
+              width:76px;
+              height:76px;
+              border-radius:50%;
+              background:white;
+              color:#57416f;
+              font-size:1rem;
+              font-weight:900;
+              box-shadow:0 2px 10px rgba(83,58,105,.15);
+            ">CELLFIE</span>
+          </div>
+        </div>
+
+        <div class="reward-wheel-legend">
+          ${legend}
+        </div>
+
+        <button
+          type="button"
+          class="button primary"
+          id="birthdaySpinButton"
+          disabled
+        >
+          Checking eligibility...
+        </button>
+
+        <div
+          id="birthdaySpinResult"
+          aria-live="polite"
+        ></div>
+      </div>
+    `;
+  }
+
+  function renderBirthdayResult(prize, result) {
+    const container = $("birthdaySpinResult");
+
+    if (!container) return;
+
+    let extraMessage = getPrizeExtraDescription(prize);
+
+    if (prize.reward_type === "birthday_message") {
+      const name =
+        currentProfile?.display_name ||
+        currentUser?.user_metadata?.display_name ||
+        "student";
+
+      extraMessage =
+        `Happy birthday, ${name}! We hope your day is full of happiness, ` +
+        `new discoveries, and great biology moments.`;
+    }
+
+    if (result.coupon_code) {
+      extraMessage +=
+        ` Your coupon code is: ${result.coupon_code}.`;
+    }
+
+    container.innerHTML = `
+      <div class="birthday-result">
+        <h3>${getPrizeEmoji(prize.reward_type)} You won!</h3>
+        <h4>${escapeHtml(result.prize_title || prize.title)}</h4>
+        <p>${escapeHtml(extraMessage)}</p>
+        <p class="small-note">
+          Your birthday reward has been saved to your account.
+        </p>
+      </div>
+    `;
+  }
+
+  async function loadBirthdayRewards() {
+    const container = $("birthdayReward");
+
+    if (!container) return;
+
+    if (!db || !currentUser) {
+      showBirthdayUnavailable();
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="reward-panel">
+        <h3>🎂 Birthday Rewards</h3>
+        <p>Loading your birthday rewards...</p>
+      </div>
+    `;
+
+    try {
+      const { data: prizes, error: prizeError } = await db
+        .from("birthday_prizes")
+        .select("id,title,description,reward_type,reward_value,probability_weight,is_active")
+        .eq("is_active", true)
+        .order("probability_weight", { ascending: false });
+
+      if (prizeError) throw prizeError;
+
+      birthdayPrizes = prizes || [];
+
+      renderBirthdayWheel(birthdayPrizes);
+
+      const { data: rewards, error: rewardsError } = await db
+        .from("student_rewards")
+        .select(`
+          id,
+          title,
+          description,
+          coupon_code,
+          status,
+          source,
+          awarded_at,
+          expires_at,
+          reward_type,
+          reward_value
+        `)
+        .eq("student_id", currentUser.id)
+        .order("awarded_at", { ascending: false });
+
+      if (rewardsError) throw rewardsError;
+
+      birthdayRewards = rewards || [];
+
+      renderStudentRewards(birthdayRewards);
+      await updateBirthdayEligibility();
+
+    } catch (error) {
+      console.error("Birthday rewards loading error:", error);
+
+      container.innerHTML = `
+        <div class="reward-panel">
+          <h3>🎂 Birthday Rewards</h3>
+          <p>We couldn't load the birthday rewards.</p>
+          <button type="button" id="retryBirthdayRewards">
+            Try again
+          </button>
+        </div>
+      `;
+
+      $("retryBirthdayRewards")?.addEventListener(
+        "click",
+        loadBirthdayRewards
+      );
+    }
+  }
+
+  async function updateBirthdayEligibility() {
+    const message = $("birthdayEligibilityMessage");
+    const button = $("birthdaySpinButton");
+
+    if (!message || !button || !currentUser) return;
+
+    button.disabled = true;
+
+    if (!currentProfile?.birthday_month || !currentProfile?.birthday_day) {
+      message.textContent =
+        "Your birthday is not saved to your account. Contact the Cellfie admin to add your birthday before your birthday arrives.";
+
+      button.textContent = "Birthday not saved";
+      return;
+    }
+
+    const month = Number(currentProfile.birthday_month);
+    const day = Number(currentProfile.birthday_day);
+
+    if (!validBirthday(month, day)) {
+      message.textContent =
+        "Your saved birthday information needs to be corrected. Contact the Cellfie admin.";
+
+      button.textContent = "Birthday information needed";
+      return;
+    }
+
+    const today = getNewYorkDateParts();
+    const currentYear = getNewYorkYear();
+
+    const { data: existingSpin, error } = await db
+      .from("birthday_spins")
+      .select("id,spin_year,spun_at")
+      .eq("student_id", currentUser.id)
+      .eq("spin_year", currentYear)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Birthday spin eligibility error:", error);
+
+      message.textContent =
+        "We couldn't verify your spin eligibility. Please refresh the page.";
+
+      button.textContent = "Eligibility unavailable";
+      return;
+    }
+
+    if (existingSpin) {
+      message.textContent =
+        "You've already used your birthday spin for this year. Your reward is saved below.";
+
+      button.textContent = "Spin already used";
+      return;
+    }
+
+    const isBirthday =
+      today.month === month &&
+      today.day === day;
+
+    if (!isBirthday) {
+      message.textContent =
+        "Your birthday spin becomes available on your birthday. Come back on your special day!";
+
+      button.textContent = "Available on your birthday";
+      return;
+    }
+
+    message.textContent =
+      "It's your birthday! You are eligible for one spin this year.";
+
+    button.textContent = "🎁 Spin the Birthday Wheel";
+    button.disabled = false;
+  }
+
+  function renderStudentRewards(rewards) {
+    const container = $("rewardsContent");
+
+    if (!container) return;
+
+    if (!rewards.length) {
+      container.innerHTML = `
+        <div class="reward-list">
+          <p>You haven't earned any rewards yet. Your birthday reward will appear here after your spin.</p>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="reward-list">
+        ${rewards.map(reward => {
+          const emoji = getPrizeEmoji(reward.reward_type);
+
+          let description = reward.description || "";
+
+          if (reward.title === "20% Off Regular Tutoring") {
+            description =
+              "20% off regular tutoring sessions only. Not valid for Happy Hour.";
+          }
+
+          if (reward.title === "Extra 10% Off Happy Hour") {
+            description =
+              "An additional 10% off the Happy Hour tutoring price.";
+          }
+
+          if (reward.reward_type === "study_guide") {
+            description =
+              "Your bonus study guide reward has been recorded. The guide itself still needs to be added to the resource library.";
+          }
+
+          return `
+            <article class="reward-item">
+              <span>${emoji}</span>
+              <div>
+                <strong>${escapeHtml(reward.title)}</strong>
+                <p>${escapeHtml(description)}</p>
+
+                ${reward.coupon_code
+                  ? `<p><strong>Coupon code:</strong> ${escapeHtml(reward.coupon_code)}</p>`
+                  : ""
+                }
+
+                <p class="small-note">
+                  Status: ${escapeHtml(reward.status || "unused")}
+                  · Awarded ${escapeHtml(formatDate(reward.awarded_at))}
+                </p>
+
+                ${reward.expires_at
+                  ? `<p class="small-note">Expires: ${escapeHtml(formatDate(reward.expires_at))}</p>`
+                  : ""
+                }
+              </div>
+            </article>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  async function spinBirthdayWheel() {
+    if (birthdaySpinInProgress) return;
+
+    if (!requireLogin("birthdayEligibilityMessage", "birthday rewards")) {
+      return;
+    }
+
+    const button = $("birthdaySpinButton");
+    const wheel = $("birthdayWheelGraphic");
+
+    if (!button || !wheel) return;
+
+    birthdaySpinInProgress = true;
+    setButtonLoading(button, true, "Spinning...");
+
+    try {
+      // The database chooses the prize and enforces the annual limit.
+      // The browser does not randomly select or award prizes.
+      const { data, error } = await db.rpc("spin_birthday_wheel");
+
+      if (error) throw error;
+
+      const result = Array.isArray(data) ? data[0] : data;
+
+      if (!result || !result.prize_title) {
+        throw new Error("The spin completed, but no prize was returned.");
+      }
+
+      const prize = birthdayPrizes.find(
+        item => item.title === result.prize_title
+      );
+
+      if (!prize) {
+        throw new Error(
+          "Your prize was saved, but it could not be matched to the wheel display. Refresh the page to view your reward."
+        );
+      }
+
+      const totalWeight = birthdayPrizes.reduce(
+        (sum, item) => sum + Number(item.probability_weight || 0),
+        0
+      );
+
+      let angleBeforePrize = 0;
+
+      for (const item of birthdayPrizes) {
+        if (item.id === prize.id) break;
+
+        angleBeforePrize +=
+          Number(item.probability_weight) / totalWeight * 360;
+      }
+
+      const prizeAngle =
+        Number(prize.probability_weight) / totalWeight * 360;
+
+      const prizeMiddle = angleBeforePrize + prizeAngle / 2;
+
+      // The wheel animation points to the server-selected prize.
+      const finalRotation =
+        360 * 5 + (360 - prizeMiddle);
+
+      wheel.style.transform = `rotate(${finalRotation}deg)`;
+
+      await new Promise(resolve => setTimeout(resolve, 4200));
+
+      renderBirthdayResult(prize, result);
+
+      await loadBadgeCollection();
+
+      const { data: updatedRewards, error: updatedRewardsError } = await db
+        .from("student_rewards")
+        .select(`
+          id,
+          title,
+          description,
+          coupon_code,
+          status,
+          source,
+          awarded_at,
+          expires_at,
+          reward_type,
+          reward_value
+        `)
+        .eq("student_id", currentUser.id)
+        .order("awarded_at", { ascending: false });
+
+      if (updatedRewardsError) throw updatedRewardsError;
+
+      birthdayRewards = updatedRewards || [];
+      renderStudentRewards(birthdayRewards);
+
+      await updateBirthdayEligibility();
+
+    } catch (error) {
+      console.error("Birthday spin error:", error);
+
+      const message = $("birthdayEligibilityMessage");
+
+      if (message) {
+        message.textContent =
+          error.message ||
+          "The birthday spin could not be completed. Please refresh the page.";
+        message.classList.add("error-message");
+      }
+
+      // Recheck the database in case the spin was saved
+      // but the browser did not receive the response.
+      try {
+        await loadBirthdayRewards();
+      } catch (refreshError) {
+        console.error("Birthday reward refresh error:", refreshError);
+      }
+
+    } finally {
+      birthdaySpinInProgress = false;
+
+      const currentButton = $("birthdaySpinButton");
+
+      if (currentButton && !currentButton.disabled) {
+        currentButton.textContent = "🎁 Spin the Birthday Wheel";
+      }
+    }
+  }
+
+  document.addEventListener("click", event => {
+    const button = event.target.closest("#birthdaySpinButton");
+
+    if (!button) return;
+
+    spinBirthdayWheel();
+  });
 
   showBirthdayUnavailable();
 
