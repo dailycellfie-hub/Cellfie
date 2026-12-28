@@ -3,7 +3,7 @@
   Student accounts + separate admin dashboard.
   AI tutor removed. Students receive manual responses.
   Weekly biology challenges, challenge history, leaderboard,
-  and birthday rewards.
+  birthday rewards, and student message inbox.
 */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -2390,7 +2390,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showLeaderboardUnavailable();
 
   // ==================================================
-  // 25. BIRTHDAY REWARDS
+  // 25. BIRTHDAY REWARDS AND STUDENT MESSAGE INBOX
   // ==================================================
 
   const birthdayColors = [
@@ -2454,7 +2454,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (rewardsContainer) {
       rewardsContainer.innerHTML = `
-        <p>Log in to see rewards you've earned.</p>
+        <p>Log in to see rewards and messages you've received.</p>
       `;
     }
   }
@@ -2716,7 +2716,9 @@ document.addEventListener("DOMContentLoaded", () => {
           awarded_at,
           expires_at,
           reward_type,
-          reward_value
+          reward_value,
+          delivery_status,
+          delivered_at
         `)
         .eq("student_id", currentUser.id)
         .order("awarded_at", { ascending: false });
@@ -2955,70 +2957,127 @@ document.addEventListener("DOMContentLoaded", () => {
     button.disabled = false;
   }
 
+  // ==================================================
+  // 26. STUDENT REWARDS INBOX
+  // ==================================================
+
   function renderStudentRewards(rewards) {
     const container = $("rewardsContent");
 
     if (!container) return;
 
-    if (!rewards.length) {
+    // Admin messages remain hidden until marked as delivered.
+    // Regular birthday-wheel prizes remain visible.
+    const visibleRewards = (rewards || []).filter(reward => {
+      if (reward.source === "admin_message") {
+        return reward.delivery_status === "delivered";
+      }
+
+      return true;
+    });
+
+    if (!visibleRewards.length) {
       container.innerHTML = `
         <div class="reward-list">
-          <p>You haven't earned any rewards yet. Your birthday reward will appear here after your spin.</p>
+          <p>You haven't received any rewards or messages yet. Check back after your birthday spin or when Cellfie sends you something!</p>
         </div>
       `;
       return;
     }
 
+    const adminMessages = visibleRewards.filter(
+      reward => reward.source === "admin_message"
+    );
+
+    const otherRewards = visibleRewards.filter(
+      reward => reward.source !== "admin_message"
+    );
+
     container.innerHTML = `
       <div class="reward-list">
-        ${rewards.map(reward => {
-          const emoji = getPrizeEmoji(reward.reward_type);
 
-          let description = reward.description || "";
+        ${
+          adminMessages.length
+            ? `
+              <h3>💌 Messages from Cellfie</h3>
 
-          if (reward.title === "20% Off Regular Tutoring") {
-            description =
-              "20% off regular tutoring sessions only. Not valid for Happy Hour.";
-          }
+              ${adminMessages.map(message => `
+                <article class="reward-item">
+                  <span>💌</span>
+                  <div>
+                    <strong>${escapeHtml(message.title || "A message from Cellfie")}</strong>
+                    <p style="white-space:pre-wrap;">${escapeHtml(message.description || "")}</p>
+                    <p class="small-note">
+                      Received ${escapeHtml(formatDate(message.delivered_at || message.awarded_at))}
+                    </p>
+                  </div>
+                </article>
+              `).join("")}
+            `
+            : ""
+        }
 
-          if (reward.title === "Extra 10% Off Happy Hour") {
-            description =
-              "An additional 10% off the Happy Hour tutoring price.";
-          }
+        ${
+          otherRewards.length
+            ? `
+              <h3>🎁 Your Rewards</h3>
 
-          if (reward.reward_type === "study_guide") {
-            description =
-              "Your bonus study guide reward has been recorded. The guide itself still needs to be added to the resource library.";
-          }
+              ${otherRewards.map(reward => {
+                const emoji = getPrizeEmoji(reward.reward_type);
 
-          return `
-            <article class="reward-item">
-              <span>${emoji}</span>
-              <div>
-                <strong>${escapeHtml(reward.title)}</strong>
-                <p>${escapeHtml(description)}</p>
+                let description = reward.description || "";
 
-                ${reward.coupon_code
-                  ? `<p><strong>Coupon code:</strong> ${escapeHtml(reward.coupon_code)}</p>`
-                  : ""
+                if (reward.title === "20% Off Regular Tutoring") {
+                  description =
+                    "20% off regular tutoring sessions only. Not valid for Happy Hour.";
                 }
 
-                <p class="small-note">
-                  Status: ${escapeHtml(reward.status || "unused")}
-                  · Awarded ${escapeHtml(formatDate(reward.awarded_at))}
-                </p>
-
-                ${reward.expires_at
-                  ? `<p class="small-note">Expires: ${escapeHtml(formatDate(reward.expires_at))}</p>`
-                  : ""
+                if (reward.title === "Extra 10% Off Happy Hour") {
+                  description =
+                    "An additional 10% off the Happy Hour tutoring price.";
                 }
-              </div>
-            </article>
-          `;
-        }).join("")}
+
+                if (reward.reward_type === "study_guide") {
+                  description =
+                    "Your bonus study guide reward has been recorded. The guide itself still needs to be added to the resource library.";
+                }
+
+                return `
+                  <article class="reward-item">
+                    <span>${emoji}</span>
+                    <div>
+                      <strong>${escapeHtml(reward.title)}</strong>
+                      <p>${escapeHtml(description)}</p>
+
+                      ${reward.coupon_code
+                        ? `<p><strong>Coupon code:</strong> ${escapeHtml(reward.coupon_code)}</p>`
+                        : ""
+                      }
+
+                      <p class="small-note">
+                        Status: ${escapeHtml(reward.status || "unused")}
+                        · Awarded ${escapeHtml(formatDate(reward.awarded_at))}
+                      </p>
+
+                      ${reward.expires_at
+                        ? `<p class="small-note">Expires: ${escapeHtml(formatDate(reward.expires_at))}</p>`
+                        : ""
+                      }
+                    </div>
+                  </article>
+                `;
+              }).join("")}
+            `
+            : ""
+        }
+
       </div>
     `;
   }
+
+  // ==================================================
+  // 27. BIRTHDAY WHEEL SPIN
+  // ==================================================
 
   async function spinBirthdayWheel() {
     if (birthdaySpinInProgress) return;
@@ -3096,7 +3155,9 @@ document.addEventListener("DOMContentLoaded", () => {
           awarded_at,
           expires_at,
           reward_type,
-          reward_value
+          reward_value,
+          delivery_status,
+          delivered_at
         `)
         .eq("student_id", currentUser.id)
         .order("awarded_at", { ascending: false });
@@ -3148,7 +3209,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showBirthdayUnavailable();
 
   // ==================================================
-  // 26. AUTHENTICATION EVENTS
+  // 28. AUTHENTICATION EVENTS
   // ==================================================
 
   function scheduleSessionRefresh() {
@@ -3163,7 +3224,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ==================================================
-  // 27. AUTOMATIC BOOKING HISTORY REFRESH
+  // 29. AUTOMATIC BOOKING HISTORY REFRESH
   // ==================================================
 
   setInterval(() => {
@@ -3178,7 +3239,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }, 30000);
 
   // ==================================================
-  // 28. INITIALIZE APPLICATION
+  // 30. INITIALIZE APPLICATION
   // ==================================================
 
   if (!db) {
