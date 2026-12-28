@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -367,6 +367,11 @@
       <button type="button" class="dashboard-tab" data-tab="profile">Profile</button>
     </div>
 
+    <!-- The logout button is now visible without opening the Profile tab. -->
+    <div class="dashboard-account-actions">
+      <button class="button secondary" id="logoutButton" type="button">Log out</button>
+    </div>
+
     <section class="dashboard-panel active" id="overviewPanel">
       <div class="content-card">
         <h3>Welcome to your dashboard!</h3>
@@ -408,7 +413,6 @@
         <div id="profileInformation">
           <p>Your account information will appear here.</p>
         </div>
-        <button class="button secondary" id="logoutButton" type="button">Log out</button>
       </div>
     </section>
   </section>
@@ -437,4 +441,3 @@
 
 </body>
 </html>
-```
