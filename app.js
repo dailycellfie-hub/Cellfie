@@ -86,6 +86,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function requireLogin(messageId, actionName) {
+   // Load published study resources for visitors, including logged-out students.
+loadResources();
     if (!db) {
       setMessage(messageId, "Supabase is not connected.", true);
       return false;
