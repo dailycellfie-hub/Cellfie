@@ -3338,7 +3338,8 @@ loadResources();
   // ==================================================
   // 30. INITIALIZE APPLICATION
   // ==================================================
-
+  // Load published study resources for logged-out visitors too.
+  loadResources();
   if (!db) {
     showLoggedOut();
 
