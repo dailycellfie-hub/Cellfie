@@ -596,7 +596,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const bookingResult = await withTimeout(
         db.from("bookings")
-          .select("id, student_id, session_date, session_time, duration_minutes, topic, status, created_at")
+         .select("id, student_id, session_date, session_time, duration_minutes, topic, status, created_at, approved_at, paid_at, price_type, price_amount")
           .order("created_at", { ascending: false }),
         "The bookings database query"
       );
