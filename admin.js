@@ -684,41 +684,59 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function updateBookingStatus(bookingId, newStatus, button) {
-    const actionLabel = newStatus === "approved" ? "Approve" : "Decline";
+  const actionLabel = newStatus === "approved" ? "Approve" : "Decline";
 
-    if (!window.confirm(`${actionLabel} this tutoring request?`)) return;
+  if (!window.confirm(`${actionLabel} this tutoring request?`)) return;
 
-    button.disabled = true;
-    button.textContent = "Updating...";
+  button.disabled = true;
+  button.textContent = "Updating...";
 
-    try {
-      const { data, error } = await db
-        .from("bookings")
-        .update({ status: newStatus })
-        .eq("id", bookingId)
-        .eq("status", "pending")
-        .select("id,status");
+  try {
+    const updateData = {
+      status: newStatus
+    };
 
-      if (error) throw error;
-
-      if (!data || data.length === 0) {
-        throw new Error("This request is no longer pending. Refresh the list.");
-      }
-
-      showBookingMessage(
-        newStatus === "approved"
-          ? "Booking approved successfully."
-          : "Booking declined. Its time is released for new requests."
-      );
-
-      await Promise.all([loadBookings(), loadAvailability()]);
-    } catch (error) {
-      console.error("Booking status update error:", error);
-      showBookingMessage("Could not update booking: " + error.message, true);
-      button.disabled = false;
-      button.textContent = actionLabel;
+    // Save the exact approval time for the 48-hour payment deadline.
+    if (newStatus === "approved") {
+      updateData.approved_at = new Date().toISOString();
     }
+
+    const { data, error } = await db
+      .from("bookings")
+      .update(updateData)
+      .eq("id", bookingId)
+      .eq("status", "pending")
+      .select("id, status, approved_at");
+
+    if (error) throw error;
+
+    if (!data || data.length === 0) {
+      throw new Error("This request is no longer pending. Refresh the list.");
+    }
+
+    showBookingMessage(
+      newStatus === "approved"
+        ? "Booking approved successfully. The 48-hour payment deadline has started."
+        : "Booking declined. Its time is released for new requests."
+    );
+
+    await Promise.all([
+      loadBookings(),
+      loadAvailability()
+    ]);
+
+  } catch (error) {
+    console.error("Booking status update error:", error);
+
+    showBookingMessage(
+      "Could not update booking: " + error.message,
+      true
+    );
+
+    button.disabled = false;
+    button.textContent = actionLabel;
   }
+}
 
   bookingsList.addEventListener("click", async event => {
     const approveButton = event.target.closest(".approve-booking");
