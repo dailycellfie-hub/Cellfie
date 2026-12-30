@@ -585,7 +585,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     showAvailabilityMessage("Editing cancelled.");
   });
 
-  // ==========================================
+    // ==========================================
   // 12. TUTORING REQUESTS
   // ==========================================
 
@@ -596,7 +596,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const bookingResult = await withTimeout(
         db.from("bookings")
-         .select("id, student_id, session_date, session_time, duration_minutes, topic, status, created_at, approved_at, paid_at, price_type, price_amount")
+          .select("id, student_id, session_date, session_time, duration_minutes, topic, status, created_at, approved_at, paid_at, price_type, price_amount")
           .order("created_at", { ascending: false }),
         "The bookings database query"
       );
@@ -638,15 +638,21 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       bookingsList.innerHTML = bookings.map(booking => {
-        const profile = profiles.find(item => item.id === booking.student_id);
+        const profile = profiles.find(
+          item => item.id === booking.student_id
+        );
+
         const studentName = profile?.display_name || "Student";
         const status = String(booking.status || "pending").toLowerCase();
 
         return `
           <article class="booking-item">
+
             <div class="admin-meta">
               <strong>${escapeHTML(studentName)}</strong>
-              · Requested ${escapeHTML(new Date(booking.created_at).toLocaleString())}
+              · Requested ${escapeHTML(
+                new Date(booking.created_at).toLocaleString()
+              )}
             </div>
 
             <p>
@@ -657,97 +663,236 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             <h3>${escapeHTML(booking.topic || "Tutoring session")}</h3>
 
-            <p><strong>Date:</strong> ${escapeHTML(formatDate(booking.session_date))}</p>
-            <p><strong>Time:</strong> ${escapeHTML(formatTime(booking.session_time))}</p>
-            <p><strong>Length:</strong> ${escapeHTML(booking.duration_minutes)} minutes</p>
+            <p>
+              <strong>Date:</strong>
+              ${escapeHTML(formatDate(booking.session_date))}
+            </p>
+
+            <p>
+              <strong>Time:</strong>
+              ${escapeHTML(formatTime(booking.session_time))}
+            </p>
+
+            <p>
+              <strong>Length:</strong>
+              ${escapeHTML(booking.duration_minutes)} minutes
+            </p>
 
             ${
               status === "pending"
                 ? `
                   <div class="availability-actions">
-                    <button type="button" class="approve-booking" data-id="${escapeHTML(booking.id)}">Approve</button>
-                    <button type="button" class="danger decline-booking" data-id="${escapeHTML(booking.id)}">Decline</button>
+                    <button
+                      type="button"
+                      class="approve-booking"
+                      data-id="${escapeHTML(booking.id)}"
+                    >Approve</button>
+
+                    <button
+                      type="button"
+                      class="danger decline-booking"
+                      data-id="${escapeHTML(booking.id)}"
+                    >Decline</button>
                   </div>
                 `
-                : ""
+                : status === "approved"
+                  ? `
+                    <p>
+                      <strong>Payment:</strong>
+                      Awaiting Zelle payment
+                    </p>
+
+                    <p>
+                      <strong>Amount:</strong>
+                      $${escapeHTML(booking.price_amount ?? "Not set")}
+                    </p>
+
+                    <div class="availability-actions">
+                      <button
+                        type="button"
+                        class="mark-paid-booking"
+                        data-id="${escapeHTML(booking.id)}"
+                      >Mark as Paid</button>
+                    </div>
+                  `
+                  : status === "paid"
+                    ? `
+                      <p>
+                        <strong>Payment:</strong> Paid
+                      </p>
+
+                      <p>
+                        <strong>Amount:</strong>
+                        $${escapeHTML(booking.price_amount ?? "Not set")}
+                      </p>
+                    `
+                    : ""
             }
+
           </article>
         `;
       }).join("");
 
-      showBookingMessage(`${bookings.length} booking request(s) loaded successfully.`);
+      showBookingMessage(
+        `${bookings.length} booking request(s) loaded successfully.`
+      );
+
     } catch (error) {
       console.error("Booking loading error:", error);
-      bookingsList.textContent = "Could not finish loading tutoring requests.";
-      showBookingMessage(error.message || "An unknown booking-loading error occurred.", true);
+
+      bookingsList.textContent =
+        "Could not finish loading tutoring requests.";
+
+      showBookingMessage(
+        error.message || "An unknown booking-loading error occurred.",
+        true
+      );
     }
   }
+
+
+  // APPROVE OR DECLINE A BOOKING
 
   async function updateBookingStatus(bookingId, newStatus, button) {
-  const actionLabel = newStatus === "approved" ? "Approve" : "Decline";
+    const actionLabel =
+      newStatus === "approved" ? "Approve" : "Decline";
 
-  if (!window.confirm(`${actionLabel} this tutoring request?`)) return;
-
-  button.disabled = true;
-  button.textContent = "Updating...";
-
-  try {
-    const updateData = {
-      status: newStatus
-    };
-
-    // Save the exact approval time for the 48-hour payment deadline.
-    if (newStatus === "approved") {
-      updateData.approved_at = new Date().toISOString();
+    if (!window.confirm(`${actionLabel} this tutoring request?`)) {
+      return;
     }
 
-    const { data, error } = await db
-      .from("bookings")
-      .update(updateData)
-      .eq("id", bookingId)
-      .eq("status", "pending")
-      .select("id, status, approved_at");
+    button.disabled = true;
+    button.textContent = "Updating...";
 
-    if (error) throw error;
+    try {
+      const updateData = {
+        status: newStatus
+      };
 
-    if (!data || data.length === 0) {
-      throw new Error("This request is no longer pending. Refresh the list.");
+      if (newStatus === "approved") {
+        updateData.approved_at = new Date().toISOString();
+      }
+
+      const { data, error } = await db
+        .from("bookings")
+        .update(updateData)
+        .eq("id", bookingId)
+        .eq("status", "pending")
+        .select("id, status, approved_at");
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "This request is no longer pending. Refresh the list."
+        );
+      }
+
+      showBookingMessage(
+        newStatus === "approved"
+          ? "Booking approved successfully. The 48-hour payment deadline has started."
+          : "Booking declined. Its time is released for new requests."
+      );
+
+      await Promise.all([
+        loadBookings(),
+        loadAvailability()
+      ]);
+
+    } catch (error) {
+      console.error("Booking status update error:", error);
+
+      showBookingMessage(
+        "Could not update booking: " + error.message,
+        true
+      );
+
+      button.disabled = false;
+      button.textContent = actionLabel;
     }
-
-    showBookingMessage(
-      newStatus === "approved"
-        ? "Booking approved successfully. The 48-hour payment deadline has started."
-        : "Booking declined. Its time is released for new requests."
-    );
-
-    await Promise.all([
-      loadBookings(),
-      loadAvailability()
-    ]);
-
-  } catch (error) {
-    console.error("Booking status update error:", error);
-
-    showBookingMessage(
-      "Could not update booking: " + error.message,
-      true
-    );
-
-    button.disabled = false;
-    button.textContent = actionLabel;
   }
-}
+
+
+  // MARK AN APPROVED BOOKING AS PAID
+
+  async function markBookingPaid(bookingId, button) {
+    if (!window.confirm("Confirm that this tutoring booking has been paid?")) {
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Updating...";
+
+    try {
+      const { data, error } = await db
+        .from("bookings")
+        .update({
+          status: "paid",
+          paid_at: new Date().toISOString()
+        })
+        .eq("id", bookingId)
+        .eq("status", "approved")
+        .is("paid_at", null)
+        .select("id, status, paid_at");
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "This booking could not be marked as paid. It may already have been updated."
+        );
+      }
+
+      showBookingMessage(
+        "Payment successfully recorded. This booking is now marked as paid."
+      );
+
+      await loadBookings();
+
+    } catch (error) {
+      console.error("Mark booking paid error:", error);
+
+      showBookingMessage(
+        "Could not record payment: " + error.message,
+        true
+      );
+
+      button.disabled = false;
+      button.textContent = "Mark as Paid";
+    }
+  }
+
+
+  // BOOKING BUTTON EVENTS
 
   bookingsList.addEventListener("click", async event => {
     const approveButton = event.target.closest(".approve-booking");
     const declineButton = event.target.closest(".decline-booking");
+    const paidButton = event.target.closest(".mark-paid-booking");
 
     if (approveButton) {
-      await updateBookingStatus(approveButton.dataset.id, "approved", approveButton);
+      await updateBookingStatus(
+        approveButton.dataset.id,
+        "approved",
+        approveButton
+      );
+      return;
     }
 
     if (declineButton) {
-      await updateBookingStatus(declineButton.dataset.id, "declined", declineButton);
+      await updateBookingStatus(
+        declineButton.dataset.id,
+        "declined",
+        declineButton
+      );
+      return;
+    }
+
+    if (paidButton) {
+      await markBookingPaid(
+        paidButton.dataset.id,
+        paidButton
+      );
     }
   });
 
