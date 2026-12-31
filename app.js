@@ -1,4 +1,3 @@
-
 /*
   CELLFIE FRONT END
   Student accounts + separate admin dashboard.
@@ -1228,45 +1227,88 @@ loadResources();
   // 19. BOOKINGS AND STUDENT ACTIVITY
   // ==================================================
 
-  function getBookingStatus(status, paidAt) {
+  function getBookingStatus(status) {
     const normalized = String(status || "pending").toLowerCase();
 
     const statuses = {
       pending: {
         label: "Pending review",
-        message: "Your request is waiting for the admin to review it."
+        message: "Your request is waiting for the admin to review it.",
+        color: "#9a6700",
+        background: "#fff4cc"
       },
-      approved: paidAt
-        ? {
-            label: "Paid",
-            message: "Your payment has been recorded. Your tutoring session is confirmed."
-          }
-        : {
-            label: "Approved · Awaiting payment",
-            message: "Your tutoring session has been approved. Please complete payment using the instructions below."
-          },
+      approved: {
+        label: "Approved · Awaiting payment",
+        message: "Your tutoring session has been approved. Please complete the Zelle payment instructions below.",
+        color: "#9a6700",
+        background: "#fff4cc"
+      },
       confirmed: {
-        label: "Approved",
-        message: "Your tutoring session has been approved."
+        label: "Approved · Awaiting payment",
+        message: "Your tutoring session has been approved. Please complete the Zelle payment instructions below.",
+        color: "#9a6700",
+        background: "#fff4cc"
       },
       paid: {
         label: "Paid",
-        message: "Your payment has been recorded. Your tutoring session is confirmed."
+        message: "Your payment has been received and verified. Your tutoring booking is paid.",
+        color: "#18733b",
+        background: "#e3f5e9"
       },
       declined: {
         label: "Declined",
-        message: "Your request was declined. You can submit another request for a different time."
+        message: "Your request was declined. You can submit another request for a different time.",
+        color: "#b42318",
+        background: "#fde8e7"
       },
       cancelled: {
         label: "Cancelled",
-        message: "This booking has been cancelled."
+        message: "This booking has been cancelled.",
+        color: "#666666",
+        background: "#eeeeee"
       }
     };
 
     return statuses[normalized] || {
       label: normalized,
-      message: "Booking status updated."
+      message: "Booking status updated.",
+      color: "#555555",
+      background: "#eeeeee"
     };
+  }
+
+  function getBookingPrice(booking) {
+    const savedAmount = Number(booking.price_amount);
+    if (Number.isFinite(savedAmount) && savedAmount > 0) return savedAmount;
+
+    const duration = Number(booking.duration_minutes);
+    const priceType = String(booking.price_type || "regular").toLowerCase();
+
+    if (duration === 90) return 60;
+    if (duration === 60 && priceType === "happy_hour") return 35;
+    if (duration === 60) return 45;
+    return null;
+  }
+
+  function getSafeZoomLink(value) {
+    if (!value) return "";
+
+    try {
+      const url = new URL(value);
+
+      const isZoomDomain =
+        url.hostname === "zoom.us" ||
+        url.hostname.endsWith(".zoom.us");
+
+      if (url.protocol !== "https:" || !isZoomDomain) {
+        return "";
+      }
+
+      return url.href;
+
+    } catch {
+      return "";
+    }
   }
 
   async function loadBookingHistory() {
@@ -1275,8 +1317,6 @@ loadResources();
     const container = $("bookingHistory");
 
     if (!container) return;
-
-    container.innerHTML = "<p>Loading your tutoring bookings...</p>";
 
     try {
       const { data, error } = await db
@@ -1288,11 +1328,12 @@ loadResources();
           duration_minutes,
           topic,
           status,
-          created_at,
+          price_type,
+          price_amount,
           approved_at,
           paid_at,
-          price_type,
-          price_amount
+          zoom_meeting_link,
+          created_at
         `)
         .eq("student_id", currentUser.id)
         .order("created_at", { ascending: false })
@@ -1302,104 +1343,68 @@ loadResources();
 
       const bookings = data || [];
 
-      const heading = `
-        <div class="booking-history-heading">
-          <h4>Your Tutoring Booking History</h4>
-          <button type="button" id="refreshStudentBookings">
-            Refresh history
-          </button>
-        </div>
-      `;
-
       if (!bookings.length) {
         container.innerHTML = `
-          ${heading}
+          <div class="booking-history-heading">
+            <h4>Your Tutoring Booking History</h4>
+            <button type="button" id="refreshStudentBookings">
+              Refresh history
+            </button>
+          </div>
           <p>You have not submitted any tutoring requests yet.</p>
         `;
       } else {
         container.innerHTML = `
-          ${heading}
+          <div class="booking-history-heading">
+            <h4>Your Tutoring Booking History</h4>
+            <button type="button" id="refreshStudentBookings">
+              Refresh history
+            </button>
+          </div>
 
           <p class="small-note">
-            Review your tutoring requests, approval status, and payment information here.
+            Review the sessions you requested and see whether they have been approved.
           </p>
 
           ${bookings.map(booking => {
-            const normalized = String(
-              booking.status || "pending"
+            const status = getBookingStatus(booking.status);
+            const normalizedStatus = String(
+              booking.status || ""
             ).toLowerCase();
 
-            const status = getBookingStatus(
-              normalized,
-              booking.paid_at
-            );
+            const safeZoomLink =
+              normalizedStatus === "paid"
+                ? getSafeZoomLink(booking.zoom_meeting_link)
+                : "";
 
-            const hasPrice =
-              booking.price_amount !== null &&
-              booking.price_amount !== undefined;
-
-            const price = hasPrice
-              ? `$${Number(booking.price_amount).toFixed(2)}`
-              : "Amount unavailable";
-
-            const awaitingPayment =
-              normalized === "approved" &&
-              !booking.paid_at;
-
-            const isPaid =
-              normalized === "paid" ||
-              (normalized === "approved" && Boolean(booking.paid_at));
-
-            let paymentMarkup = "";
-
-            if (awaitingPayment) {
-              paymentMarkup = `
-                <div class="notice" style="margin-top:14px;">
-                  <h4>Payment instructions</h4>
-
-                  <p>
-                    <strong>Amount due:</strong>
-                    ${escapeHtml(price)}
-                  </p>
-
-                  <p>
-                    <strong>Payment method:</strong> Zelle
-                  </p>
-
-                  <p>
-                    <strong>Recipient:</strong> Ankita Patel
-                  </p>
-
-                  <p>
-                    <strong>Zelle phone number:</strong>
-                    8482076615
-                  </p>
-
-                  <p>
-                    After sending payment, your parent or guardian should
-                    verify the payment with the Cellfie administrator.
-                    Your booking will be marked paid after verification.
-                  </p>
-
-                  <p class="small-note">
-                    Please do not send payment until your booking has been approved.
-                  </p>
-                </div>
-              `;
-            } else if (isPaid) {
-              paymentMarkup = `
-                <div class="notice" style="margin-top:14px;">
-                  <p>
-                    <strong>Payment:</strong> ${escapeHtml(price)}
-                  </p>
-                  <p>Payment has been recorded by the administrator.</p>
-                </div>
-              `;
-            }
+            const zoomSection = normalizedStatus === "paid"
+              ? safeZoomLink
+                ? `
+                  <div class="notice" style="margin-top: 12px;">
+                    <strong>Your Zoom session</strong>
+                    <p>Your payment has been verified. Use the button below to join your tutoring session.</p>
+                    <a
+                      href="${escapeHtml(safeZoomLink)}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="button"
+                      style="display:inline-block; text-decoration:none; margin-top:8px;"
+                    >
+                      Join Zoom Session
+                    </a>
+                  </div>
+                `
+                : `
+                  <div class="notice" style="margin-top: 12px;">
+                    <strong>Zoom session</strong>
+                    <p>Your payment is verified. Your Zoom meeting link has not been added yet. Please check your booking history again before your session.</p>
+                  </div>
+                `
+              : "";
 
             return `
               <article class="challenge-explanation"
-                style="margin-bottom:14px;">
+                style="margin-bottom: 14px;">
 
                 <strong>
                   ${escapeHtml(booking.topic || "Tutoring session")}
@@ -1421,29 +1426,42 @@ loadResources();
                 </p>
 
                 <div style="
-                  display:inline-block;
-                  padding:7px 12px;
-                  border-radius:8px;
-                  margin:5px 0;
-                  color:#57416f;
-                  background:#f1eafa;
-                  font-weight:700;
+                  display: inline-block;
+                  padding: 7px 12px;
+                  border-radius: 8px;
+                  margin: 5px 0;
+                  color: ${status.color};
+                  background: ${status.background};
+                  font-weight: 700;
                 ">
                   ${escapeHtml(status.label)}
                 </div>
 
                 <p>${escapeHtml(status.message)}</p>
 
-                ${booking.price_type
-                  ? `<p><strong>Pricing:</strong> ${escapeHtml(
-                      booking.price_type === "happy_hour"
-                        ? "Happy Hour"
-                        : "Regular"
-                    )}</p>`
-                  : ""
-                }
+                ${getBookingPrice(booking) !== null ? `
+                  <p><strong>Session price:</strong> $${getBookingPrice(booking).toFixed(2)}</p>
+                ` : ""}
 
-                ${paymentMarkup}
+                ${["approved", "confirmed"].includes(normalizedStatus) ? `
+                  <div class="notice" style="margin-top: 12px;">
+                    <strong>Zelle payment instructions</strong>
+                    <p>Send the session payment using Zelle to:</p>
+                    <p><strong>Recipient:</strong> Ankita Patel</p>
+                    <p><strong>Zelle phone number:</strong> 8482076615</p>
+                    <p><strong>Amount:</strong> $${(getBookingPrice(booking) ?? 0).toFixed(2)}</p>
+                    <p>After sending payment, allow the account holder to verify receipt. Your booking will be marked as paid after the payment is manually confirmed.</p>
+                    <p class="small-note">Unpaid approved bookings are automatically cancelled after 48 hours.</p>
+                  </div>
+                ` : ""}
+
+                ${normalizedStatus === "paid" ? `
+                  <p class="small-note">
+                    Payment verified${booking.paid_at ? ` on ${escapeHtml(formatDate(booking.paid_at))}` : ""}.
+                  </p>
+                ` : ""}
+
+                ${zoomSection}
 
                 <p class="small-note">
                   Request submitted:
@@ -1485,6 +1503,7 @@ loadResources();
       loadBookingHistory()
     ]);
   }
+
 
   // ==================================================
   // 20. PERMANENT BADGES
