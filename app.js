@@ -778,6 +778,7 @@ loadResources();
         email,
         password,
         options: {
+          emailRedirectTo: "https://dailycellfie-hub.github.io/Cellfie/",
           data: {
             display_name: displayName,
             ...birthdayMetadata
