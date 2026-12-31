@@ -1290,17 +1290,15 @@ loadResources();
     return null;
   }
 
-  function getSafeZoomLink(value) {
+  function getSafeGoogleMeetLink(value) {
     if (!value) return "";
 
     try {
       const url = new URL(value);
 
-      const isZoomDomain =
-        url.hostname === "zoom.us" ||
-        url.hostname.endsWith(".zoom.us");
+      const isGoogleMeetDomain = url.hostname === "meet.google.com";
 
-      if (url.protocol !== "https:" || !isZoomDomain) {
+      if (url.protocol !== "https:" || !isGoogleMeetDomain) {
         return "";
       }
 
@@ -1372,32 +1370,32 @@ loadResources();
               booking.status || ""
             ).toLowerCase();
 
-            const safeZoomLink =
+            const safeGoogleMeetLink =
               normalizedStatus === "paid"
-                ? getSafeZoomLink(booking.zoom_meeting_link)
+                ? getSafeGoogleMeetLink(booking.zoom_meeting_link)
                 : "";
 
-            const zoomSection = normalizedStatus === "paid"
-              ? safeZoomLink
+            const googleMeetSection = normalizedStatus === "paid"
+              ? safeGoogleMeetLink
                 ? `
                   <div class="notice" style="margin-top: 12px;">
-                    <strong>Your Zoom session</strong>
+                    <strong>Your Google Meet session</strong>
                     <p>Your payment has been verified. Use the button below to join your tutoring session.</p>
                     <a
-                      href="${escapeHtml(safeZoomLink)}"
+                      href="${escapeHtml(safeGoogleMeetLink)}"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="button"
                       style="display:inline-block; text-decoration:none; margin-top:8px;"
                     >
-                      Join Zoom Session
+                      Join Google Meet
                     </a>
                   </div>
                 `
                 : `
                   <div class="notice" style="margin-top: 12px;">
-                    <strong>Zoom session</strong>
-                    <p>Your payment is verified. Your Zoom meeting link has not been added yet. Please check your booking history again before your session.</p>
+                    <strong>Google Meet session</strong>
+                    <p>Your payment is verified. Your Google Meet link has not been added yet. Please check your booking history again before your session.</p>
                   </div>
                 `
               : "";
@@ -1461,7 +1459,7 @@ loadResources();
                   </p>
                 ` : ""}
 
-                ${zoomSection}
+                ${googleMeetSection}
 
                 <p class="small-note">
                   Request submitted:
@@ -3472,7 +3470,3 @@ loadResources();
       authInitialized = true;
     });
   }
-
-  filterResources();
-
-});
