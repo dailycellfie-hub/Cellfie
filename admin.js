@@ -11,7 +11,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  // Exclusive Birthday Badge definition
   const EXCLUSIVE_BIRTHDAY_BADGE_ID =
     "887793bc-7e5e-4843-b6bf-eabd59a51c13";
 
@@ -49,24 +48,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   const bookingAdminMessage = document.getElementById("bookingAdminMessage");
   const refreshBookingsButton = document.getElementById("refreshBookings");
 
-  // Birthday reward elements
   const birthdayRewardsList = document.getElementById("adminBirthdayRewardsList");
   const birthdayRewardsMessage = document.getElementById("birthdayRewardsMessage");
   const refreshBirthdayRewardsButton = document.getElementById("refreshBirthdayRewards");
 
-  // Birthday message composer
   const birthdayMessageForm = document.getElementById("birthdayMessageForm");
   const birthdayMessageStudent = document.getElementById("birthdayMessageStudent");
   const birthdayMessageText = document.getElementById("birthdayMessageText");
   const saveBirthdayMessageButton = document.getElementById("saveBirthdayMessageButton");
 
-  // Exclusive Birthday Badge
   const birthdayBadgeForm = document.getElementById("birthdayBadgeForm");
   const birthdayBadgeStudent = document.getElementById("birthdayBadgeStudent");
   const awardBirthdayBadgeButton = document.getElementById("awardBirthdayBadgeButton");
   const birthdayBadgeStatus = document.getElementById("birthdayBadgeStatus");
 
-  // Challenge elements
   const challengesList = document.getElementById("adminChallengesList");
   const challengeMessage = document.getElementById("challengeAdminMessage");
   const refreshChallengesButton = document.getElementById("refreshChallenges");
@@ -227,6 +222,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     return Promise.race([promise, timeout]).finally(() => {
       clearTimeout(timer);
     });
+  }
+
+  // Validate that a URL is an HTTPS Zoom meeting link.
+  function isValidZoomLink(value) {
+    try {
+      const url = new URL(value);
+
+      return (
+        url.protocol === "https:" &&
+        (
+          url.hostname === "zoom.us" ||
+          url.hostname.endsWith(".zoom.us")
+        )
+      );
+    } catch {
+      return false;
+    }
   }
 
   // ==========================================
@@ -585,7 +597,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     showAvailabilityMessage("Editing cancelled.");
   });
 
-    // ==========================================
+  // ==========================================
   // 12. TUTORING REQUESTS
   // ==========================================
 
@@ -596,7 +608,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     try {
       const bookingResult = await withTimeout(
         db.from("bookings")
-         .select("id, student_id, session_date, session_time, duration_minutes, topic, status, created_at, approved_at, paid_at, price_type, price_amount, zoom_meeting_link")
+          .select("id, student_id, session_date, session_time, duration_minutes, topic, status, created_at, approved_at, paid_at, price_type, price_amount, zoom_meeting_link")
           .order("created_at", { ascending: false }),
         "The bookings database query"
       );
@@ -725,6 +737,31 @@ document.addEventListener("DOMContentLoaded", async () => {
                         <strong>Amount:</strong>
                         $${escapeHTML(booking.price_amount ?? "Not set")}
                       </p>
+
+                      <div class="zoom-link-editor">
+                        <label>
+                          <strong>Zoom Meeting Link</strong>
+                          <input
+                            type="url"
+                            class="zoom-link-input"
+                            data-id="${escapeHTML(booking.id)}"
+                            value="${escapeHTML(booking.zoom_meeting_link || "")}"
+                            placeholder="Paste the Zoom invitation link"
+                          >
+                        </label>
+
+                        <button
+                          type="button"
+                          class="save-zoom-link"
+                          data-id="${escapeHTML(booking.id)}"
+                        >Save Zoom Link</button>
+
+                        ${
+                          booking.zoom_meeting_link
+                            ? `<p class="zoom-link-saved">A Zoom link is saved for this booking.</p>`
+                            : `<p class="zoom-link-saved">No Zoom link has been added yet.</p>`
+                        }
+                      </div>
                     `
                     : ""
             }
@@ -749,7 +786,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       );
     }
   }
-
 
   // APPROVE OR DECLINE A BOOKING
 
@@ -812,7 +848,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-
   // MARK AN APPROVED BOOKING AS PAID
 
   async function markBookingPaid(bookingId, button) {
@@ -862,6 +897,77 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  // SAVE A ZOOM MEETING LINK
+
+  async function saveZoomLink(bookingId, button) {
+    const bookingCard = button.closest(".booking-item");
+    const input = bookingCard?.querySelector(".zoom-link-input");
+
+    if (!input) {
+      showBookingMessage("Could not find the Zoom link field.", true);
+      return;
+    }
+
+    const zoomLink = input.value.trim();
+
+    if (zoomLink && !isValidZoomLink(zoomLink)) {
+      showBookingMessage(
+        "Enter a valid HTTPS Zoom meeting link, such as https://zoom.us/j/...",
+        true
+      );
+      input.focus();
+      return;
+    }
+
+    const confirmed = window.confirm(
+      zoomLink
+        ? "Save this Zoom meeting link for the paid booking?"
+        : "Remove the saved Zoom meeting link from this booking?"
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    try {
+      const { data, error } = await db
+        .from("bookings")
+        .update({
+          zoom_meeting_link: zoomLink || null
+        })
+        .eq("id", bookingId)
+        .eq("status", "paid")
+        .select("id, zoom_meeting_link");
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        throw new Error(
+          "The Zoom link was not saved. Confirm that this booking is still marked as paid, then refresh the list."
+        );
+      }
+
+      showBookingMessage(
+        zoomLink
+          ? "Zoom meeting link saved successfully."
+          : "Zoom meeting link removed."
+      );
+
+      await loadBookings();
+
+    } catch (error) {
+      console.error("Zoom link save error:", error);
+
+      showBookingMessage(
+        "Could not save Zoom link: " + error.message,
+        true
+      );
+
+      button.disabled = false;
+      button.textContent = "Save Zoom Link";
+    }
+  }
 
   // BOOKING BUTTON EVENTS
 
@@ -869,6 +975,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const approveButton = event.target.closest(".approve-booking");
     const declineButton = event.target.closest(".decline-booking");
     const paidButton = event.target.closest(".mark-paid-booking");
+    const zoomButton = event.target.closest(".save-zoom-link");
 
     if (approveButton) {
       await updateBookingStatus(
@@ -892,6 +999,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       await markBookingPaid(
         paidButton.dataset.id,
         paidButton
+      );
+      return;
+    }
+
+    if (zoomButton) {
+      await saveZoomLink(
+        zoomButton.dataset.id,
+        zoomButton
       );
     }
   });
@@ -1048,7 +1163,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   // 15. EXCLUSIVE BIRTHDAY BADGE
   // ==========================================
 
-  // Create the admin badge list if it is not already in admin.html.
   function ensureBirthdayBadgeList() {
     let list = document.getElementById("adminBirthdayBadgeList");
 
@@ -1148,7 +1262,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     showBirthdayBadgeMessage("Checking the student's badge collection...");
 
-    // Check for an existing award first.
     const existingResult = await db
       .from("student_badges")
       .select("id")
@@ -1168,7 +1281,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    // The database also has a unique constraint on student_id + badge_id.
     const { error } = await db
       .from("student_badges")
       .insert({
