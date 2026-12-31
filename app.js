@@ -3470,3 +3470,4 @@ loadResources();
       authInitialized = true;
     });
   }
+});
