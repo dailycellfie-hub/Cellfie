@@ -224,17 +224,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Validate that a URL is an HTTPS Zoom meeting link.
-  function isValidZoomLink(value) {
+  // Validate a Google Meet meeting link.
+  function isValidGoogleMeetLink(value) {
     try {
       const url = new URL(value);
 
       return (
         url.protocol === "https:" &&
-        (
-          url.hostname === "zoom.us" ||
-          url.hostname.endsWith(".zoom.us")
-        )
+        url.hostname === "meet.google.com"
       );
     } catch {
       return false;
@@ -738,28 +735,28 @@ document.addEventListener("DOMContentLoaded", async () => {
                         $${escapeHTML(booking.price_amount ?? "Not set")}
                       </p>
 
-                      <div class="zoom-link-editor">
+                      <div class="meet-link-editor">
                         <label>
-                          <strong>Zoom Meeting Link</strong>
+                          <strong>Google Meet Link</strong>
                           <input
                             type="url"
-                            class="zoom-link-input"
+                            class="meet-link-input"
                             data-id="${escapeHTML(booking.id)}"
                             value="${escapeHTML(booking.zoom_meeting_link || "")}"
-                            placeholder="Paste the Zoom invitation link"
+                            placeholder="Paste the Google Meet invitation link"
                           >
                         </label>
 
                         <button
                           type="button"
-                          class="save-zoom-link"
+                          class="save-meet-link"
                           data-id="${escapeHTML(booking.id)}"
-                        >Save Zoom Link</button>
+                        >Save Google Meet Link</button>
 
                         ${
                           booking.zoom_meeting_link
-                            ? `<p class="zoom-link-saved">A Zoom link is saved for this booking.</p>`
-                            : `<p class="zoom-link-saved">No Zoom link has been added yet.</p>`
+                            ? `<p class="meet-link-saved">A Google Meet link is saved for this booking.</p>`
+                            : `<p class="meet-link-saved">No Google Meet link has been added yet.</p>`
                         }
                       </div>
                     `
@@ -897,22 +894,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  // SAVE A ZOOM MEETING LINK
+  // SAVE A GOOGLE MEET LINK
 
-  async function saveZoomLink(bookingId, button) {
+  async function saveGoogleMeetLink(bookingId, button) {
     const bookingCard = button.closest(".booking-item");
-    const input = bookingCard?.querySelector(".zoom-link-input");
+    const input = bookingCard?.querySelector(".meet-link-input");
 
     if (!input) {
-      showBookingMessage("Could not find the Zoom link field.", true);
+      showBookingMessage("Could not find the Google Meet link field.", true);
       return;
     }
 
-    const zoomLink = input.value.trim();
+    const meetLink = input.value.trim();
 
-    if (zoomLink && !isValidZoomLink(zoomLink)) {
+    if (meetLink && !isValidGoogleMeetLink(meetLink)) {
       showBookingMessage(
-        "Enter a valid HTTPS Zoom meeting link, such as https://zoom.us/j/...",
+        "Enter a valid HTTPS Google Meet link, such as https://meet.google.com/abc-defg-hij",
         true
       );
       input.focus();
@@ -920,9 +917,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const confirmed = window.confirm(
-      zoomLink
-        ? "Save this Zoom meeting link for the paid booking?"
-        : "Remove the saved Zoom meeting link from this booking?"
+      meetLink
+        ? "Save this Google Meet link for the paid booking?"
+        : "Remove the saved Google Meet link from this booking?"
     );
 
     if (!confirmed) return;
@@ -934,7 +931,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const { data, error } = await db
         .from("bookings")
         .update({
-          zoom_meeting_link: zoomLink || null
+          zoom_meeting_link: meetLink || null
         })
         .eq("id", bookingId)
         .eq("status", "paid")
@@ -944,28 +941,28 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (!data || data.length === 0) {
         throw new Error(
-          "The Zoom link was not saved. Confirm that this booking is still marked as paid, then refresh the list."
+          "The Google Meet link was not saved. Confirm that this booking is still marked as paid, then refresh the list."
         );
       }
 
       showBookingMessage(
-        zoomLink
-          ? "Zoom meeting link saved successfully."
-          : "Zoom meeting link removed."
+        meetLink
+          ? "Google Meet link saved successfully."
+          : "Google Meet link removed."
       );
 
       await loadBookings();
 
     } catch (error) {
-      console.error("Zoom link save error:", error);
+      console.error("Google Meet link save error:", error);
 
       showBookingMessage(
-        "Could not save Zoom link: " + error.message,
+        "Could not save Google Meet link: " + error.message,
         true
       );
 
       button.disabled = false;
-      button.textContent = "Save Zoom Link";
+      button.textContent = "Save Google Meet Link";
     }
   }
 
@@ -975,7 +972,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const approveButton = event.target.closest(".approve-booking");
     const declineButton = event.target.closest(".decline-booking");
     const paidButton = event.target.closest(".mark-paid-booking");
-    const zoomButton = event.target.closest(".save-zoom-link");
+    const meetButton = event.target.closest(".save-meet-link");
 
     if (approveButton) {
       await updateBookingStatus(
@@ -1003,10 +1000,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
-    if (zoomButton) {
-      await saveZoomLink(
-        zoomButton.dataset.id,
-        zoomButton
+    if (meetButton) {
+      await saveGoogleMeetLink(
+        meetButton.dataset.id,
+        meetButton
       );
     }
   });
